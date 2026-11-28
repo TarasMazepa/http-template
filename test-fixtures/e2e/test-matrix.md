@@ -1,6 +1,6 @@
 # E2E Test Matrix & Roadmap
 
-This ledger maps our test fixtures to the 7 testing dimensions defined in the `README.md`. It serves as the roadmap for achieving 100% specification coverage.
+This ledger maps our test fixtures to the 7 testing dimensions defined in the `readme.md`. It serves as the roadmap for achieving 100% specification coverage.
 
 | Fixture ID | Target Dimension | Description | Status |
 | :--- | :--- | :--- | :--- |
