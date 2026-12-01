@@ -30,6 +30,25 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] Define backpressure and cancellation semantics across the three outputs.
     - [ ] Decide where `hydrate` lives (`js/packages/core/src/pipeline.js` CJS vs a standalone ESM module as in #81).
 
+- [ ] **3. Self-Contained JS `hydrate()` Implementation (Tags, Map, Body Routing)**
+  - **Idea**: Implement the full `hydrate(templateStream, data, streams)` contract from [incubation-js.md](incubation-js.md) — synchronous return of `{ resolvedStream, mapStream, bodyStream }`, chunk-safe `{{ name | filter }}` resolution, Index Shift Map emission, and head/body routing including `:httpt-body-type: provided`.
+  - **Context**: Originated from PR [#81](https://github.com/TarasMazepa/http-template/pull/81) (branch `claude/js-lib-primitives`), a single-file ESM prototype that stalled for months alongside the `async` stub on `main`. Related: PR [#77](https://github.com/TarasMazepa/http-template/pull/77) (shape-only first step, already captured as ToLook 2 via [#112](https://github.com/TarasMazepa/http-template/pull/112)); the two ToLooks describe one piece of work and should be picked up together.
+  - **Investigation**:
+    - *Prior Art*: #81 composes three async generators — `decode` (polymorphic input → text via one streaming `TextDecoder`) → `substitute` (holds back a partial `{{` tag until `}}` arrives, applies filter chains, pushes one map entry per tag) → `splitOn('\n\n')` (head vs. body). `resolvedStream`/`mapStream` are a hand-rolled push channel (`AsyncIterable`, matching the spec's hybrid model) and `bodyStream` is a `ReadableStream`; any error fails all three. Byte-at-a-time chunking is tested to equal whole-input output.
+    - *Friction*:
+      - Substitution runs *before* the head/body split, so a data value containing `\n\n` injected into the head moves the boundary — an injection vector. The split must be decided on template text, not on resolved text.
+      - Tags in the body are also resolved and mapped, so `mapStream` offsets span head + body while `resolvedStream` carries only the head; `mapStream` also cannot end until the whole body has been consumed. Whether the map covers the body needs a decision.
+      - `splitOn` keeps buffering until the next `\n\n`, so a body without blank lines is held fully in memory — this breaks the O(1) body handoff the spec requires. After the first boundary the body should be streamed through, not split.
+      - Under `provided`, inline body text is still run through `substitute` (and can throw on an unknown filter) before being discarded; the routing always uses `streams[0]` and ignores the `content` index / ambiguity rules and `data.body` injection from [incubation.md](incubation.md).
+      - Neither the channel nor `bodyOut.enqueue` respects backpressure; an undrained `mapStream` grows without bound.
+      - It lives at `js/hydrate.mjs` (ESM) outside the `js/packages/core` workspace (CJS) and is not wired to `facade.js` or the fixture-driven E2E tests.
+    - *Candidate Options*:
+      - **Option A (Port #81 into core)**: Move its decode/substitute logic into `js/packages/core`, restructure as split-on-template-text → resolve head → stream body, and run it against `test-fixtures/e2e`.
+      - **Option B (Grow from #77)**: Follow ToLook 2's incremental path and reuse #81's `decode` and partial-tag holdback as reference code only.
+    - [ ] Decide whether the Index Shift Map covers body tags, and whether body tags are resolved at all for each `:httpt-body-type`.
+    - [ ] Decide module format/location (ESM vs. CJS `js/packages/core`) jointly with ToLook 2.
+    - [ ] Define how `provided` resolves the stream index (`content`, implicit `0`, ambiguity error) and how `data.body` injection fits in.
+
 ---
 
 ## Resolved Architectural Decisions
