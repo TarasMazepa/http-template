@@ -58,7 +58,10 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       6. *A recorder's own fields*: a place readers ignore, e.g. `extensions: { ... }`, for time, sizes and hashes.
       7. *Secrets*: a way to mark a header or value as removed, so nothing secret is stored and a replay knows what to fill in.
     - *Leanings* (2026-12-24, not decided):
-      - `type` defaults to `request`. On a response `host`, `method` and `uri` are absent, and `reason` is optional (HTTP/2 has none).
+      - *No root `type`* (demand 1): a response is told apart by its own fields. It has `status` (an integer) and an optional `reason` (HTTP/2 has none), and no `method`, `uri` or `host`; everything else (`schema-version`, `version`, `headers`, `body`) is the same. The rule is that an IR has exactly one of `method` and `status`, and a `type` would only repeat it. Nothing else was found that only a response needs: repeated `Set-Cookie` headers fit the array, and a response with no body omits `body`.
+      - *File names don't say which side it is*: `request.httpt-ir` and `response.httpt-ir` in a folder per exchange is a good convention, not a rule. An IR is also piped, renamed and held in memory, and must still say what it is.
+      - *Two places for a recorder's data* (demands 5 and 6): what belongs to one message (the size and hash of its body) goes in the IR's `extensions`, which readers ignore. What belongs to the exchange goes in a file of the recorder's own, outside this specification: the time and duration, the scheme, port and final URL, who asked (script, run, attempt), and a failure with no response at all (timeout, DNS error, reset), which has no response file to live in. With such a file the `scheme` stays out of band, as section 1.6.1 has it, and the IR doesn't gain one.
+      - *So the change to the IR is three things*: `status` and `reason`, `body.file`, and `extensions`.
       - Demand 4: the file holds the bytes after content decoding. That is what `fetch` returns and what `unzip` and `jq` need. The headers stay as received, so `Content-Encoding` and `Content-Length` may not match the file; the specification says so.
       - Demand 7: keep the IR resolved and mark the header, e.g. `{ "name": "Authorization", "value": "Bearer ", "redacted": "api-token" }`, where the name is the parameter a replay supplies. The alternative, keeping the request as an `.httpt` template with the tag in place, puts two formats in one library.
       - All of it additive: `schema-version` `1.1`.
@@ -66,14 +69,29 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *The IR records what the client saw, not the wire*: `fetch` lowercases header names, merges repeated ones and decompresses the body. HTTP/2 has no text form at all. The specification should state this rather than promise wire fidelity.
       - *`json` bodies lose bytes*: parsing and writing again drops whitespace, precision of large numbers and duplicate keys. A hash of a response must be taken from the raw bytes, and an inline `json` body can't reproduce them; only a `file` or `base64` can.
       - *`text` is UTF-8*: a body in another charset goes to `base64` or a file.
-      - *Pairing*: nothing in an IR links a response to its request. Either the folder does (one folder per exchange), or `extensions` carries an id; the specification should name one.
+      - *Pairing*: nothing in an IR links a response to its request. The recorder's exchange file or its folder does; the specification only says that it doesn't.
       - *Redirects and retries*: one logical call can be several exchanges. A recorder's concern (`redirect: "manual"`), but the format must allow several exchanges in order.
     - *Order of work*:
-      - [ ] Responses: specification text, the `type` default, and two or three response fixtures (JSON, binary, bodyless).
+      - [ ] Responses: specification text for `status` and `reason`, the one-of rule, and two or three response fixtures (JSON, binary, bodyless).
       - [ ] `extensions`, and the rule that readers ignore what they don't know in it.
       - [ ] `body.file`: naming, staying inside the folder, and which bytes it holds.
-      - [ ] `scheme` and the redaction mark.
-      - [ ] Update `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) and decide what `dispatchFetch` does with a `response` IR and with `body.file`.
+      - [ ] The redaction mark.
+      - [ ] Update `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) and decide what `dispatchFetch` does with a response IR and with `body.file`.
+    - **Related**: **ToLook 6** (a schema that checks these shapes).
+
+- [ ] **6. A JSON Schema for `.httpt-ir`**
+  - **Tags**: spec, ir
+  - **Idea**: Publish the IR's shape as a JSON Schema file in this repository, so any tool in any language can check an `.httpt-ir` file, and CI checks every fixture against it.
+  - **Context**: Raised 2026-12-24 with ToLook 4. The IR's shape exists only as prose in [incubation.md](incubation.md) section 1.4.6 and as a JSDoc typedef in [js/packages/core/src/types.js](js/packages/core/src/types.js); [test-fixtures/verify.js](test-fixtures/verify.js) checks that fixture files exist and parse, not their shape. A recorder writing IR files in another project has nothing to check them against.
+  - **Investigation**:
+    - *Why JSON Schema and not TypeScript types*: the goal is implementations in every language, and JSON Schema has validators in all of them and is understood by editors (a `$schema` line gives completion and errors while typing). TypeScript types check only TypeScript code at compile time, not a file on disk. Types can be generated from the schema, so the schema is the one source.
+    - *What it can express*: required fields, `status` as an integer, the allowed `body.type` values, `content` matching `type` (a string for `text` and `base64`, an object or array for `json`, an integer for `provided`), exactly one of `method` and `status`, `headers` as an array of `name` and `value`, and `extensions` open to anything.
+    - *What it can't*: rules across files (that `body.file` exists and stays inside the folder; a pattern can refuse `..` and a leading `/`, no more), and that a body matches its `Content-Type`. Those stay prose, or a small checker beside the schema.
+    - [ ] Write the schema for `1.0` as it is and run the 16 fixtures' IR files through it in CI; this also settles ToLook 5's question of `content` on a `provided` body.
+    - [ ] Extend it with ToLook 4's fields as each is decided.
+    - [ ] Decide the draft (2020-12 is current) and the file's name and public URL (its `$id`).
+    - [ ] Generate the JS typedef or TypeScript types from it, replacing the hand-written `HttptIR`.
+    - **Related**: **ToLook 4**, **ToLook 5**.
 
 - [ ] **5. Places Where the Documents Disagree**
   - **Tags**: spec
