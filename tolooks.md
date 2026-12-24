@@ -46,7 +46,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
 
 - [ ] **4. The IR as a Format for Recorded Requests and Responses**
   - **Tags**: spec, ir, recording
-  - **Idea**: Extend `.httpt-ir` so it can hold a recorded exchange: one IR file for the request and one for the response, readable with `jq`, `cat` and `unzip`. Every addition is optional, so today's IR files stay valid.
+  - **Idea**: Extend `.httpt-ir` so it can hold a recorded exchange: one IR file for the request and one for the response, readable with `jq`, `cat` and `unzip`. Every addition is optional, so today's IR files stay valid and `schema-version` stays `1.0`.
   - **Context**: Raised 2026-12-24. The first user is a neighbouring private project, which wants to keep every HTTP exchange its scripts make, so agents can later analyse how endpoints behave from the raw data. Its own ToLook lists the demands below; it prefers the IR to HAR (one big file per session) and WARC (many records packed in a file, unreadable without a library, no way to mark a secret). It needs the format only: a recorder writes IR files from what `fetch` gives it, so the stubbed `hydrate` and `parse` don't block this. The work here is specification text in [incubation.md](incubation.md) and fixtures.
   - **Investigation**:
     - *Demands from the recorder*:
@@ -57,31 +57,37 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       5. *The scheme*: an optional `scheme`. Section 1.6.1 keeps it out of band for templates; a recorded exchange has to carry it.
       6. *A recorder's own fields*: a place readers ignore, e.g. `extensions: { ... }`, for time, sizes and hashes.
       7. *Secrets*: a way to mark a header or value as removed, so nothing secret is stored and a replay knows what to fill in.
+    - *Decided* (2026-12-24):
+      - *No root `type`* (demand 1): a response is told apart by its own fields. It has `status` (an integer) and no `method`, `uri` or `host`; everything else (`schema-version`, `version`, `headers`, `body`) is the same. The rule is that an IR has exactly one of `method` and `status`, and a `type` would only repeat it. Nothing else was found that only a response needs: repeated `Set-Cookie` headers fit the array, and a response with no body omits `body`.
+      - *No `reason`*: the status line's phrase (`OK`, `Not Found`) isn't kept. It follows from the status, HTTP/2 doesn't send one, and clients such as `fetch` make it up when it's missing.
+      - *`schema-version` stays `1.0`*: the format is still incubating, so the additions don't raise it.
+      - *The IR records what the client saw, not the wire*: `fetch` lowercases header names, merges repeated ones and decompresses the body, and HTTP/2 has no text form at all. The specification states this and doesn't promise wire fidelity.
+      - *A `json` body is the parsed value, not the bytes*: whitespace, the precision of large numbers and duplicate keys don't survive, which is what `json` means. No way to carry the original bytes inside it is added: a writer that needs them exactly uses `text` (the same characters, as a string), `base64`, or a `file`. A recorder that hashes a body hashes the bytes it received, before parsing. The specification says this in a sentence and leaves the choice to the writer.
     - *Leanings* (2026-12-24, not decided):
-      - *No root `type`* (demand 1): a response is told apart by its own fields. It has `status` (an integer) and an optional `reason` (HTTP/2 has none), and no `method`, `uri` or `host`; everything else (`schema-version`, `version`, `headers`, `body`) is the same. The rule is that an IR has exactly one of `method` and `status`, and a `type` would only repeat it. Nothing else was found that only a response needs: repeated `Set-Cookie` headers fit the array, and a response with no body omits `body`.
       - *File names don't say which side it is*: `request.httpt-ir` and `response.httpt-ir` in a folder per exchange is a good convention, not a rule. An IR is also piped, renamed and held in memory, and must still say what it is.
-      - *Two places for a recorder's data* (demands 5 and 6): what belongs to one message (the size and hash of its body) goes in the IR's `extensions`, which readers ignore. What belongs to the exchange goes in a file of the recorder's own, outside this specification: the time and duration, the scheme, port and final URL, who asked (script, run, attempt), and a failure with no response at all (timeout, DNS error, reset), which has no response file to live in. With such a file the `scheme` stays out of band, as section 1.6.1 has it, and the IR doesn't gain one.
+      - *Two places for a writer's own data* (demands 5 and 6): what belongs to one message (the size and hash of its body) goes in one open object in the IR, which readers ignore. What belongs to the exchange goes in a file of the recorder's own, outside this specification: the time and duration, the scheme, port and final URL, who asked (script, run, attempt), and a failure with no response at all (timeout, DNS error, reset), which has no response file to live in. With such a file the `scheme` stays out of band, as section 1.6.1 has it, and the IR doesn't gain one.
+        - [ ] *The open object's name*: not `extensions`. Candidates: `meta` (short; JSON:API's name for the same thing), `annotations` (Kubernetes's name for data that tools attach and the system ignores), `extra`, `notes`.
       - *A stored body is a `provided` body with a `file`* (demands 2 and 3; this replaces demand 2's "not a new meaning for `provided`"): the fixtures already keep a `provided` body's bytes beside the IR, as `<ir-file-name>-provided-stream-<index>`, so a recorded binary body is the on-disk case of `provided`, not another thing. The fixture name has no extension, isn't written in the IR, and carries an index a recorded message doesn't need, so `body` gains one optional `file`: `{ "type": "provided", "file": "response.body.xlsx" }`.
         - *One rule*: with `file`, the bytes are in that file; without it, they come from the stream at index `content`, which on disk is the fixture name. Today's fixtures stay valid.
         - *Replay*: a runner opens `file` as a stream and passes it to `dispatchFetch` as it passes a provided stream now.
         - *Inline and a file*: `text`, `json` or `base64` with both `content` and `file` means the same body twice, for a reader to pick.
         - *A file is the body's exact bytes*: `file` has no encoding of its own. Turning a binary file into base64 on the way into a request is the template's work (`stream-as-base64`), and the IR that results holds the text that was sent.
         - *Small binary bodies can stay inline*: `"type": "base64"` keeps one self-contained file, a third larger, that no tool opens without decoding. The writer chooses per body; the specification doesn't set the size.
-      - *So the change to the IR is three things*: `status` and `reason`, `body.file`, and `extensions`.
-      - Demand 4: the file holds the bytes after content decoding. That is what `fetch` returns and what `unzip` and `jq` need. The headers stay as received, so `Content-Encoding` and `Content-Length` may not match the file; the specification says so.
-      - Demand 7: keep the IR resolved and mark the header, e.g. `{ "name": "Authorization", "value": "Bearer ", "redacted": "api-token" }`, where the name is the parameter a replay supplies. The alternative, keeping the request as an `.httpt` template with the tag in place, puts two formats in one library.
-      - All of it additive: `schema-version` `1.1`.
-    - *Not covered by the demands*:
-      - *The IR records what the client saw, not the wire*: `fetch` lowercases header names, merges repeated ones and decompresses the body. HTTP/2 has no text form at all. The specification should state this rather than promise wire fidelity.
-      - *`json` bodies lose bytes*: parsing and writing again drops whitespace, precision of large numbers and duplicate keys. A hash of a response must be taken from the raw bytes, and an inline `json` body can't reproduce them; only a `file` or `base64` can.
+        - *Which bytes* (demand 4): the file holds the body after content decoding. That is what `fetch` returns and what `unzip` and `jq` need. The headers stay as received, so `Content-Encoding` and `Content-Length` may not match the file.
+      - *Secrets taken out of a stored request* (demand 7): a recorded request carries real credentials, such as `Authorization: Bearer <token>`, and they must not be written to disk. The writer removes the secret and marks the header, so a reader knows the value is incomplete and a replay knows which value to supply: `{ "name": "Authorization", "value": "Bearer ", "redacted": "api-token" }`, where `api-token` is the name of the missing value.
+        - *Why not a template tag*: the other way is to write `Bearer {{ api-token | raw }}` in the value. But an IR is by definition what is left after every tag is resolved, so a file with tags in it is a template, not an IR, and readers would have to handle both.
+        - [ ] *Open*: secrets in a URL's query or in a body, which have no header object to mark.
+      - *So the change to the IR is four things*: `status`, `body.file`, the open object, and the mark for a removed secret.
+    - *Left to the recorder, not the specification*:
       - *`text` is UTF-8*: a body in another charset goes to `base64` or a file.
-      - *Pairing*: nothing in an IR links a response to its request. The recorder's exchange file or its folder does; the specification only says that it doesn't.
-      - *Redirects and retries*: one logical call can be several exchanges. A recorder's concern (`redirect: "manual"`), but the format must allow several exchanges in order.
+      - *Pairing*: nothing in an IR links a response to its request. The recorder's exchange file or its folder does.
+      - *Redirects and retries*: one logical call can be several exchanges (`redirect: "manual"` shows each hop), each a request and a response of its own.
     - *Order of work*:
-      - [ ] Responses: specification text for `status` and `reason`, the one-of rule, and two or three response fixtures (JSON, binary, bodyless).
-      - [ ] `extensions`, and the rule that readers ignore what they don't know in it.
-      - [ ] `body.file`: naming, staying inside the folder, and which bytes it holds.
-      - [ ] The redaction mark.
+      - [ ] Responses: specification text for `status` and the one-of rule (rewriting section 3.1's plan of a root `type`), and two or three response fixtures (JSON, binary, bodyless).
+      - [ ] Two statements in the IR section: it records what the client saw, and a `json` body is the parsed value.
+      - [ ] Choose the open object's name; then specify it, with the rule that readers ignore what is in it.
+      - [ ] `body.file` on a `provided` body: the path rules, which bytes it holds, and its relation to the fixtures' stream files.
+      - [ ] The mark for a removed secret, once the query and body cases are settled.
       - [ ] Update `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) and decide what `dispatchFetch` does with a response IR and with `body.file`.
     - **Related**: **ToLook 6** (a schema that checks these shapes).
 
@@ -104,7 +110,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Context**: Raised 2026-12-24 with ToLook 4. The IR's shape exists only as prose in [incubation.md](incubation.md) section 1.4.6 and as a JSDoc typedef in [js/packages/core/src/types.js](js/packages/core/src/types.js); [test-fixtures/verify.js](test-fixtures/verify.js) checks that fixture files exist and parse, not their shape. A recorder writing IR files in another project has nothing to check them against.
   - **Investigation**:
     - *Why JSON Schema and not TypeScript types*: the goal is implementations in every language, and JSON Schema has validators in all of them and is understood by editors (a `$schema` line gives completion and errors while typing). TypeScript types check only TypeScript code at compile time, not a file on disk. Types can be generated from the schema, so the schema is the one source.
-    - *What it can express*: required fields, `status` as an integer, the allowed `body.type` values, `content` matching `type` (a string for `text` and `base64`, an object or array for `json`, an integer for `provided`), exactly one of `method` and `status`, `headers` as an array of `name` and `value`, and `extensions` open to anything.
+    - *What it can express*: required fields, `status` as an integer, the allowed `body.type` values, `content` matching `type` (a string for `text` and `base64`, an object or array for `json`, an integer for `provided`), exactly one of `method` and `status`, `headers` as an array of `name` and `value`, and the writer's open object accepting anything.
     - *What it can't*: rules across files (that `body.file` exists and stays inside the folder; a pattern can refuse `..` and a leading `/`, no more), and that a body matches its `Content-Type`. Those stay prose, or a small checker beside the schema.
     - [ ] Write the schema for `1.0` as it is and run the 16 fixtures' IR files through it in CI; this also settles ToLook 5's question of `content` on a `provided` body.
     - [ ] Extend it with ToLook 4's fields as each is decided.
