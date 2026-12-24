@@ -84,7 +84,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *Redirects and retries*: one logical call can be several exchanges (`redirect: "manual"` shows each hop), each a request and a response of its own.
     - *Order of work*:
       - [ ] Responses: specification text for `status` and the one-of rule (rewriting section 3.1's plan of a root `type`), and two or three response fixtures (JSON, binary, bodyless).
-      - [ ] Three statements in the IR section: it records what the client saw, a `json` body is the parsed value, and a reader ignores fields it doesn't know.
+      - [x] A reader ignores fields it doesn't know: [incubation.md](incubation.md) section 1.4.6, *Unknown fields*.
+      - [ ] Two statements in the IR section: it records what the client saw, and a `json` body is the parsed value.
       - [ ] `body.file` on a `provided` body: the path rules, which bytes it holds, and its relation to the fixtures' stream files.
       - [ ] The mark for a removed secret, once the query and body cases are settled.
       - [ ] Update `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) and decide what `dispatchFetch` does with a response IR and with `body.file`.
@@ -109,7 +110,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Context**: Raised 2026-12-24 with ToLook 4. The IR's shape exists only as prose in [incubation.md](incubation.md) section 1.4.6 and as a JSDoc typedef in [js/packages/core/src/types.js](js/packages/core/src/types.js); [test-fixtures/verify.js](test-fixtures/verify.js) checks that fixture files exist and parse, not their shape. A recorder writing IR files in another project has nothing to check them against.
   - **Investigation**:
     - *Why JSON Schema and not TypeScript types*: the goal is implementations in every language, and JSON Schema has validators in all of them and is understood by editors (a `$schema` line gives completion and errors while typing). TypeScript types check only TypeScript code at compile time, not a file on disk. Types can be generated from the schema, so the schema is the one source.
-    - *What it can express*: required fields, `status` as an integer, the allowed `body.type` values, `content` matching `type` (a string for `text` and `base64`, an object or array for `json`, an integer for `provided`), exactly one of `method` and `status`, `headers` as an array of `name` and `value`, and unknown fields allowed (ToLook 4: a reader ignores them), so the schema can't catch a misspelt field name such as `staus`. A strict mode that refuses unknown fields could be offered for a writer's own tests.
+    - *What it can express*: required fields, `status` as an integer, the allowed `body.type` values, `content` matching `type` (a string for `text` and `base64`, an object or array for `json`, an integer for `provided`), exactly one of `method` and `status`, `headers` as an array of `name` and `value`, and unknown fields allowed (ToLook 4: a reader ignores them), so the schema can't catch a misspelt field name such as `staus`. Catching that is possible (a stricter copy of the schema that refuses unknown fields) and left to those who need it.
     - *What it can't*: rules across files (that `body.file` exists and stays inside the folder; a pattern can refuse `..` and a leading `/`, no more), and that a body matches its `Content-Type`. Those stay prose, or a small checker beside the schema.
     - [ ] Write the schema for `1.0` as it is and run the 16 fixtures' IR files through it in CI; this also settles ToLook 5's question of `content` on a `provided` body.
     - [ ] Extend it with ToLook 4's fields as each is decided.
