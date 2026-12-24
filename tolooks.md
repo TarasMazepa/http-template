@@ -62,15 +62,17 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *Preserving responses*: the ones a client received and the ones a server sent, in the same form.
       - *Asserting*: a test compares the response it got with an expected response IR (section 3.1).
       - *Replaying*: a mock serves recorded response IRs, so tests run on real answers. This joins the first two uses.
-      - *What follows for the design*:
-        - A response IR doesn't say whether it was received or is to be sent, as a request IR doesn't say whether it was sent. "What the client saw" is the recording case of a wider statement: the IR is the message as the program holds it, not the wire.
-        - The pipeline needs a response counterpart of `dispatch` (an adapter that answers with an IR), and `parse` must read a status line.
-        - [ ] *Open*: with no `reason` in the IR, a response's status line in `.httpt` and `.httpt-r` is `HTTP/1.1 200`; whether a phrase after it (`HTTP/1.1 200 OK`) is allowed and dropped, or refused.
+      - *Adapters this needs* (a leaning; not needed for recording itself, except the last):
+        - *Answering with an IR*: the response counterpart of `dispatch`. Where a handler returns a response object (the web-standard `Response` in Bun, Deno and workers; `shelf` in Dart), it is a plain conversion from an IR and its body stream to that object, as `dispatchFetch` builds a request. Where a handler writes to a response it was given (Node's `http`, `dart:io`), it sets the status and headers and pipes the body.
+        - *`parse` reads a status line* as well as a request line.
+        - *Capturing*: the reverse conversions, from a client's request and response objects to IRs. This is what a recorder calls, so it is the one piece of code the recording need asks of an SDK.
+        - [ ] *Open*: the names. `dispatch*` suits sending a request; answering and capturing want names of their own.
     - *Decided* (2026-12-24):
       - *No root `type`* (demand 1): a response is told apart by its own fields. It has `status` (an integer) and no `method`, `uri` or `host`; everything else (`schema-version`, `version`, `headers`, `body`) is the same. The rule is that an IR has exactly one of `method` and `status`, and a `type` would only repeat it. Nothing else was found that only a response needs: repeated `Set-Cookie` headers fit the array, and a response with no body omits `body`.
       - *No `reason`*: the status line's phrase (`OK`, `Not Found`) isn't kept. It follows from the status, and HTTP/2 doesn't send one.
       - *`schema-version` stays `1.0`*: the format is still incubating, so the additions don't raise it.
-      - *The IR records what the client saw, not the wire*: `fetch` lowercases header names, merges repeated ones and decompresses the body, and HTTP/2 has no text form at all. The specification states this and doesn't promise wire fidelity.
+      - *The IR is the message as the program holds it, not the wire, and it has no direction*: a response IR doesn't say whether it was received or is to be sent, as a request IR doesn't say whether it was sent. For a recording that means what the client saw: `fetch` lowercases header names, merges repeated ones and decompresses the body, and HTTP/2 has no text form at all. The specification states this and doesn't promise wire fidelity.
+      - *A phrase on a status line is accepted and dropped*: a response's status line is `HTTP/1.1 200`, and `HTTP/1.1 200 OK` parses to the same IR, since people write the phrase out of habit.
       - *A `json` body is the parsed value, not the bytes*: whitespace, the precision of large numbers and duplicate keys don't survive, which is what `json` means. No way to carry the original bytes inside it is added: a writer that needs them exactly uses `text` (the same characters, as a string), `base64`, or a `file`. A recorder that hashes a body hashes the bytes it received, before parsing. The specification says this in a sentence and leaves the choice to the writer.
       - *No field of our own for a writer's data* (demand 6): the specification defines no `extensions`, `meta` or `annotations`. A name there carries weight for good, each candidate either sounds official or is vague, and nothing needs it yet. A writer that wants more data in an IR adds fields of its own, which the specification neither supports nor forbids. The one rule it states: a reader ignores fields it doesn't know and doesn't fail on them. The specification may add fields later, so a writer's field can collide with one; a writer avoids that with a name of its own (its project's name as a prefix).
       - *The scheme stays out of band* (demand 5), as section 1.6.1 has it. A recorder keeps what belongs to the exchange in a file of its own, outside this specification: the time and duration, the scheme, port and final URL, who asked (script, run, attempt), the size and hash of each body, and a failure with no response at all (timeout, DNS error, reset), which has no response file to live in.
@@ -94,7 +96,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - *Order of work*:
       - [ ] Responses: specification text for `status` and the one-of rule (rewriting section 3.1's plan of a root `type`), introduced by the uses above, and two or three response fixtures (JSON, binary, bodyless).
       - [x] A reader ignores fields it doesn't know: [incubation.md](incubation.md) section 1.4.6, *Unknown fields*.
-      - [ ] Two statements in the IR section: it records what the client saw, and a `json` body is the parsed value.
+      - [ ] Two statements in the IR section: it is the message as the program holds it, with no direction, and a `json` body is the parsed value.
+      - [ ] A fixture for a status line with a phrase (`HTTP/1.1 200 OK`), parsing to the same IR as one without.
       - [ ] `body.file` on a `provided` body: the path rules, which bytes it holds, and its relation to the fixtures' stream files.
       - [ ] The mark for a removed secret, once the query and body cases are settled.
       - [ ] Update `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) and decide what `dispatchFetch` does with a response IR and with `body.file`.
