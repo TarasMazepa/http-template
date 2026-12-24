@@ -6,14 +6,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
 
 ## Active ToLooks
 
-- [ ] **1. Convert Stale PRs (>3 Months) Using `pr-to-tolook` Skill**
-  - **Idea**: Review and convert open pull requests older than 3 months into structured ToLooks in `tolooks.md` using the `pr-to-tolook` skill, then cleanly close the stale PRs after confirmation.
-  - **Context**: As of 2026-11-14, 2 open PRs in `http-template` have been hanging for more than 3 months (created before 2026-08-14), adding noise to health audits and accumulating merge drift.
-  - **Investigation**:
-    - [ ] [#81](https://github.com/TarasMazepa/http-template/pull/81) [2026-07-26] *feat(js): add hydrate() — self-contained, matches the SDK contract* — inspect diff/comments, distill into a ToLook entry in `tolooks.md`, and close PR once captured.
-    - [ ] [#77](https://github.com/TarasMazepa/http-template/pull/77) [2026-07-06] *hydrate stream shape* — inspect diff/comments, distill into a ToLook entry in `tolooks.md`, and close PR once captured.
-
 - [ ] **2. Synchronous `hydrate()` Triple-Stream Shape**
+  - **Tags**: js-sdk, hydrate
   - **Idea**: Land the public `hydrate(template, data, streams)` shape from [incubation-js.md](incubation-js.md): return `{ resolvedStream, mapStream, bodyStream }` synchronously and fill them from a detached, never-awaited background worker that fails all outputs on error.
   - **Context**: Originated from PR [#77](https://github.com/TarasMazepa/http-template/pull/77) (branch `ktech643-hydrate-stream-shape`), a deliberately shape-only first step that stalled for months while `hydrate` on `main` stayed an `async` stub. Related: PR [#81](https://github.com/TarasMazepa/http-template/pull/81) targets the same contract with a full self-contained implementation (tags, map, body routing) in a single ESM file, so the two should be reconciled rather than revived separately.
   - **Investigation**:
@@ -31,6 +25,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] Decide where `hydrate` lives (`js/packages/core/src/pipeline.js` CJS vs a standalone ESM module as in #81).
 
 - [ ] **3. Self-Contained JS `hydrate()` Implementation (Tags, Map, Body Routing)**
+  - **Tags**: js-sdk, hydrate
   - **Idea**: Implement the full `hydrate(templateStream, data, streams)` contract from [incubation-js.md](incubation-js.md) — synchronous return of `{ resolvedStream, mapStream, bodyStream }`, chunk-safe `{{ name | filter }}` resolution, Index Shift Map emission, and head/body routing including `:httpt-body-type: provided`.
   - **Context**: Originated from PR [#81](https://github.com/TarasMazepa/http-template/pull/81) (branch `claude/js-lib-primitives`), a single-file ESM prototype that stalled for months alongside the `async` stub on `main`. Related: PR [#77](https://github.com/TarasMazepa/http-template/pull/77) (shape-only first step, already captured as ToLook 2 via [#112](https://github.com/TarasMazepa/http-template/pull/112)); the two ToLooks describe one piece of work and should be picked up together.
   - **Investigation**:
@@ -48,6 +43,50 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] Decide whether the Index Shift Map covers body tags, and whether body tags are resolved at all for each `:httpt-body-type`.
     - [ ] Decide module format/location (ESM vs. CJS `js/packages/core`) jointly with ToLook 2.
     - [ ] Define how `provided` resolves the stream index (`content`, implicit `0`, ambiguity error) and how `data.body` injection fits in.
+
+- [ ] **4. The IR as a Format for Recorded Requests and Responses**
+  - **Tags**: spec, ir, recording
+  - **Idea**: Extend `.httpt-ir` so it can hold a recorded exchange: one IR file for the request and one for the response, readable with `jq`, `cat` and `unzip`. Every addition is optional, so today's IR files stay valid.
+  - **Context**: Raised 2026-12-24. The first user is a neighbouring private project, which wants to keep every HTTP exchange its scripts make, so agents can later analyse how endpoints behave from the raw data. Its own ToLook lists the demands below; it prefers the IR to HAR (one big file per session) and WARC (many records packed in a file, unreadable without a library, no way to mark a secret). It needs the format only: a recorder writes IR files from what `fetch` gives it, so the stubbed `hydrate` and `parse` don't block this. The work here is specification text in [incubation.md](incubation.md) and fixtures.
+  - **Investigation**:
+    - *Demands from the recorder*:
+      1. *Responses*: a root `type` (`request` | `response`, as section 3.1 plans), with `status` and `reason` for the status line.
+      2. *A body in a file*: an optional `file` on `body`, next to `content`. `content` alone is inline, as now; `file` alone means the bytes are only in that file; both mean the same bytes twice. Not a new meaning for `provided`, which stays the run-time stream index.
+      3. *File names*: `file` is relative to the IR file's folder and stays inside it. Default name `<name>.body.<ext>` (`<name>.body-<index>.<ext>` for several), the extension from the content type, so tools recognise the file.
+      4. *Which bytes a file holds*: before or after `Content-Encoding` is undone. The IR must say, so a hash of the file means one thing.
+      5. *The scheme*: an optional `scheme`. Section 1.6.1 keeps it out of band for templates; a recorded exchange has to carry it.
+      6. *A recorder's own fields*: a place readers ignore, e.g. `extensions: { ... }`, for time, sizes and hashes.
+      7. *Secrets*: a way to mark a header or value as removed, so nothing secret is stored and a replay knows what to fill in.
+    - *Leanings* (2026-12-24, not decided):
+      - `type` defaults to `request`. On a response `host`, `method` and `uri` are absent, and `reason` is optional (HTTP/2 has none).
+      - Demand 4: the file holds the bytes after content decoding. That is what `fetch` returns and what `unzip` and `jq` need. The headers stay as received, so `Content-Encoding` and `Content-Length` may not match the file; the specification says so.
+      - Demand 7: keep the IR resolved and mark the header, e.g. `{ "name": "Authorization", "value": "Bearer ", "redacted": "api-token" }`, where the name is the parameter a replay supplies. The alternative, keeping the request as an `.httpt` template with the tag in place, puts two formats in one library.
+      - All of it additive: `schema-version` `1.1`.
+    - *Not covered by the demands*:
+      - *The IR records what the client saw, not the wire*: `fetch` lowercases header names, merges repeated ones and decompresses the body. HTTP/2 has no text form at all. The specification should state this rather than promise wire fidelity.
+      - *`json` bodies lose bytes*: parsing and writing again drops whitespace, precision of large numbers and duplicate keys. A hash of a response must be taken from the raw bytes, and an inline `json` body can't reproduce them; only a `file` or `base64` can.
+      - *`text` is UTF-8*: a body in another charset goes to `base64` or a file.
+      - *Pairing*: nothing in an IR links a response to its request. Either the folder does (one folder per exchange), or `extensions` carries an id; the specification should name one.
+      - *Redirects and retries*: one logical call can be several exchanges. A recorder's concern (`redirect: "manual"`), but the format must allow several exchanges in order.
+    - *Order of work*:
+      - [ ] Responses: specification text, the `type` default, and two or three response fixtures (JSON, binary, bodyless).
+      - [ ] `extensions`, and the rule that readers ignore what they don't know in it.
+      - [ ] `body.file`: naming, staying inside the folder, and which bytes it holds.
+      - [ ] `scheme` and the redaction mark.
+      - [ ] Update `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) and decide what `dispatchFetch` does with a `response` IR and with `body.file`.
+
+- [ ] **5. Places Where the Documents Disagree**
+  - **Tags**: spec
+  - **Idea**: Reconcile the contradictions between the specification, the JS design and the fixtures before anything is implemented against them.
+  - **Context**: Found 2026-12-24 while writing the state of the project into [readme.md](readme.md). An agent implementing test-first would hit each of these.
+  - **Investigation**:
+    - [ ] *`hydrate`'s return value*: [incubation.md](incubation.md) section 2.5.1 says `{ resolved, map, bodyStream }`; [incubation-js.md](incubation-js.md) says `{ resolvedStream, mapStream, bodyStream }`, and itself names both `ReadableStream` and `AsyncIterable` for the first two (see ToLook 2).
+    - [ ] *`provided` in the IR*: the table in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) says `content` is omitted; fixture `006-post-provided.httpt-ir` and the specification have `"content": 0`.
+    - [ ] *Number of test dimensions*: the e2e readme says six, [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) says seven (dynamic injection is the seventh).
+    - [ ] *Executor names*: the specification's `execute` mentions `executeTarget`, the API reference and the code say `dispatch*`.
+    - [ ] *`.httpt-r` and `.httpt-ir` as "flat text streams"* (section 1.4.2): the IR is JSON; the sentence means `.httpt-r`.
+    - [ ] *[pipeline-state-space.md](pipeline-state-space.md)* has vectors for the hydrate stage only; parse and dispatch are missing.
+
 
 ---
 
