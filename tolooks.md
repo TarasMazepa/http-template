@@ -79,6 +79,19 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - [ ] Update `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) and decide what `dispatchFetch` does with a response IR and with `body.file`.
     - **Related**: **ToLook 6** (a schema that checks these shapes).
 
+- [ ] **5. Places Where the Documents Disagree**
+  - **Tags**: spec
+  - **Idea**: Reconcile the contradictions between the specification, the JS design and the fixtures before anything is implemented against them.
+  - **Context**: Found 2026-12-24 while writing the state of the project into [readme.md](readme.md). An agent implementing test-first would hit each of these.
+  - **Investigation**:
+    - [ ] *`hydrate`'s return value*: [incubation.md](incubation.md) section 2.5.1 says `{ resolved, map, bodyStream }`; [incubation-js.md](incubation-js.md) says `{ resolvedStream, mapStream, bodyStream }`, and itself names both `ReadableStream` and `AsyncIterable` for the first two (see ToLook 2).
+    - [ ] *`provided` in the IR*: the table in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) says `content` is omitted; fixture `006-post-provided.httpt-ir` and the specification have `"content": 0`.
+    - [ ] *Number of test dimensions*: the e2e readme says six, [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) says seven (dynamic injection is the seventh).
+    - [ ] *Executor names*: the specification's `execute` mentions `executeTarget`, the API reference and the code say `dispatch*`.
+    - [ ] *`.httpt-r` and `.httpt-ir` as "flat text streams"* (section 1.4.2): the IR is JSON; the sentence means `.httpt-r`.
+    - [ ] *[pipeline-state-space.md](pipeline-state-space.md)* has vectors for the hydrate stage only; parse and dispatch are missing.
+
+
 - [ ] **6. A JSON Schema for `.httpt-ir`**
   - **Tags**: spec, ir
   - **Idea**: Publish the IR's shape as a JSON Schema file in this repository, so any tool in any language can check an `.httpt-ir` file, and CI checks every fixture against it.
@@ -92,19 +105,6 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] Decide the draft (2020-12 is current) and the file's name and public URL (its `$id`).
     - [ ] Generate the JS typedef or TypeScript types from it, replacing the hand-written `HttptIR`.
     - **Related**: **ToLook 4**, **ToLook 5**.
-
-- [ ] **5. Places Where the Documents Disagree**
-  - **Tags**: spec
-  - **Idea**: Reconcile the contradictions between the specification, the JS design and the fixtures before anything is implemented against them.
-  - **Context**: Found 2026-12-24 while writing the state of the project into [readme.md](readme.md). An agent implementing test-first would hit each of these.
-  - **Investigation**:
-    - [ ] *`hydrate`'s return value*: [incubation.md](incubation.md) section 2.5.1 says `{ resolved, map, bodyStream }`; [incubation-js.md](incubation-js.md) says `{ resolvedStream, mapStream, bodyStream }`, and itself names both `ReadableStream` and `AsyncIterable` for the first two (see ToLook 2).
-    - [ ] *`provided` in the IR*: the table in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) says `content` is omitted; fixture `006-post-provided.httpt-ir` and the specification have `"content": 0`.
-    - [ ] *Number of test dimensions*: the e2e readme says six, [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) says seven (dynamic injection is the seventh).
-    - [ ] *Executor names*: the specification's `execute` mentions `executeTarget`, the API reference and the code say `dispatch*`.
-    - [ ] *`.httpt-r` and `.httpt-ir` as "flat text streams"* (section 1.4.2): the IR is JSON; the sentence means `.httpt-r`.
-    - [ ] *[pipeline-state-space.md](pipeline-state-space.md)* has vectors for the hydrate stage only; parse and dispatch are missing.
-
 
 ---
 
