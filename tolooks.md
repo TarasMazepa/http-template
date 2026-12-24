@@ -57,6 +57,15 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       5. *The scheme*: an optional `scheme`. Section 1.6.1 keeps it out of band for templates; a recorded exchange has to carry it.
       6. *A recorder's own fields*: a place readers ignore, e.g. `extensions: { ... }`, for time, sizes and hashes.
       7. *Secrets*: a way to mark a header or value as removed, so nothing secret is stored and a replay knows what to fill in.
+    - *What a response IR is for* (2026-12-24): recording is the need that reopened this, not the only use, and the specification presents the response IR by all of them, so it doesn't read as an archive format.
+      - *Templating a server's responses*: a server or a mock hydrates a response template (a status line, headers, a body, with `{{ }}` tags), parses it into a response IR, and an adapter for its framework sends it. The mirror of what the request side does for a client.
+      - *Preserving responses*: the ones a client received and the ones a server sent, in the same form.
+      - *Asserting*: a test compares the response it got with an expected response IR (section 3.1).
+      - *Replaying*: a mock serves recorded response IRs, so tests run on real answers. This joins the first two uses.
+      - *What follows for the design*:
+        - A response IR doesn't say whether it was received or is to be sent, as a request IR doesn't say whether it was sent. "What the client saw" is the recording case of a wider statement: the IR is the message as the program holds it, not the wire.
+        - The pipeline needs a response counterpart of `dispatch` (an adapter that answers with an IR), and `parse` must read a status line.
+        - [ ] *Open*: with no `reason` in the IR, a response's status line in `.httpt` and `.httpt-r` is `HTTP/1.1 200`; whether a phrase after it (`HTTP/1.1 200 OK`) is allowed and dropped, or refused.
     - *Decided* (2026-12-24):
       - *No root `type`* (demand 1): a response is told apart by its own fields. It has `status` (an integer) and no `method`, `uri` or `host`; everything else (`schema-version`, `version`, `headers`, `body`) is the same. The rule is that an IR has exactly one of `method` and `status`, and a `type` would only repeat it. Nothing else was found that only a response needs: repeated `Set-Cookie` headers fit the array, and a response with no body omits `body`.
       - *No `reason`*: the status line's phrase (`OK`, `Not Found`) isn't kept. It follows from the status, and HTTP/2 doesn't send one.
@@ -83,7 +92,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *Pairing*: nothing in an IR links a response to its request. The recorder's exchange file or its folder does.
       - *Redirects and retries*: one logical call can be several exchanges (`redirect: "manual"` shows each hop), each a request and a response of its own.
     - *Order of work*:
-      - [ ] Responses: specification text for `status` and the one-of rule (rewriting section 3.1's plan of a root `type`), and two or three response fixtures (JSON, binary, bodyless).
+      - [ ] Responses: specification text for `status` and the one-of rule (rewriting section 3.1's plan of a root `type`), introduced by the uses above, and two or three response fixtures (JSON, binary, bodyless).
       - [x] A reader ignores fields it doesn't know: [incubation.md](incubation.md) section 1.4.6, *Unknown fields*.
       - [ ] Two statements in the IR section: it records what the client saw, and a `json` body is the parsed value.
       - [ ] `body.file` on a `provided` body: the path rules, which bytes it holds, and its relation to the fixtures' stream files.
