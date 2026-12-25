@@ -29,7 +29,6 @@ Step 2 needed test cases an agent could develop against (TDD), language-agnostic
 | `.httpt-r` | The resolved template: HTTP text, plus the `:httpt-body-type` pseudo-header. |
 | `.httpt-map` | The Index Shift Map: maps positions in `.httpt-r` back to `.httpt`, for error messages. |
 | `.httpt-ir` | The Intermediate Representation: a request or a response as JSON, the contract between parsing and execution. |
-| `.body.<ext>` | A body's bytes kept in a file next to its `.httpt-ir`, named by the IR's `body.file`. |
 
 The pipeline is `hydrate` (template + data → `.httpt-r`), `parse` (`.httpt-r` → `.httpt-ir`) and `dispatch` (`.httpt-ir` → a request made by `fetch`, `curl`, Dart's `HttpClient`, …).
 
@@ -55,8 +54,8 @@ Design points worth keeping:
 
 | Area | State |
 | --- | --- |
-| Specification | Written for requests and, since December 2026, for the IR of responses and for bodies kept in files. Adapters that answer with a response, or capture one, are future work (section 3.1). |
-| Fixtures | 23 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
+| Specification | Written for requests and, since December 2026, for the IR of responses. Adapters that answer with a response, or capture one, are future work (section 3.1). |
+| Fixtures | 22 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
 | JS `hydrate`, `parse`, `build`, `execute` | Stubs in [js/packages/core/](js/packages/core/). Two attempts at `hydrate` were closed and kept as ToLooks 2 and 3. |
 | JS `dispatchFetch`, `dispatchCurl` | Implemented and tested against the fixtures' IR files. |
 | CLI ([js/packages/cli/](js/packages/cli/)) | Skeleton: `emit` (IR → `curl`) works, `hydrate`, `parse` and `run` are stubs. |
@@ -79,4 +78,4 @@ Not being worked on; kept so the project can be resumed.
 
 A neighbouring project wants to keep every HTTP request it makes and every response it gets, as files an agent can read with ordinary tools, to analyse how endpoints behave. The `.httpt-ir` format is close to what it needs, and it needs only the format: a recorder writes IR files directly, without `hydrate` or `parse`.
 
-The IR now covers responses and bodies kept in files next to it (specification sections 1.4.7 and 1.4.8). What is still open, mainly marking secrets that were removed and a function that captures an exchange as IR files, is in **ToLook 4** in [tolooks.md](tolooks.md).
+The IR now covers responses (specification section 1.4.7). Where a recorder keeps the bytes of a large or binary body is left to the recorder, which names the file in a field of its own. What is still open, mainly marking secrets that were removed and a function that captures an exchange as IR files, is in **ToLook 4** in [tolooks.md](tolooks.md).

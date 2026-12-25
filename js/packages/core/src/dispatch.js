@@ -6,8 +6,7 @@
  * Dispatches an httpt IR via the native fetch API.
  * @param {HttptIR} ir
  * @param {string} scheme - e.g., "https", "http"
- * @param {ReadableStream | null} [bodyStream=null] - The bytes of a "provided" body. For a body kept in a file
- *   (`body.file`), the caller opens the file and passes its stream: this adapter does not read the file system.
+ * @param {ReadableStream | null} [bodyStream=null] - The bytes of a "provided" body
  * @returns {Promise<Response>}
  */
 async function dispatchFetch(ir, scheme, bodyStream = null) {

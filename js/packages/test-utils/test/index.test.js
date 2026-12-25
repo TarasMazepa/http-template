@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const { binarizeIr, normalizeForEchoServer, isResponseIr, bodyFileProblem } = require('../index.js');
+const { binarizeIr, normalizeForEchoServer, isResponseIr } = require('../index.js');
 
 describe('Test Utilities', () => {
   it('binarizeIr text conversion', () => {
@@ -49,7 +49,7 @@ describe('Test Utilities', () => {
 
   it('binarizeIr keeps the bytes of a provided body', () => {
     const bytes = Buffer.from([0x00, 0x01, 0xfe, 0xff]);
-    const result = binarizeIr({ method: 'PUT', body: { type: 'provided', file: 'x.body.bin' } }, bytes);
+    const result = binarizeIr({ method: 'PUT', body: { type: 'provided' } }, bytes);
     assert.deepEqual(result.body, { type: 'base64', content: bytes.toString('base64') });
   });
 
@@ -57,13 +57,5 @@ describe('Test Utilities', () => {
     assert.strictEqual(isResponseIr({ status: 200, version: 'HTTP/1.1', headers: [] }), true);
     assert.strictEqual(isResponseIr({ method: 'GET', host: '', uri: '/', version: 'HTTP/1.1', headers: [] }), false);
     assert.strictEqual(isResponseIr(null), false);
-  });
-
-  it('bodyFileProblem accepts paths inside the folder and refuses the rest', () => {
-    assert.strictEqual(bodyFileProblem('response.body.zip'), null);
-    assert.strictEqual(bodyFileProblem('bodies/response.body.zip'), null);
-    for (const bad of ['', '/etc/passwd', '../secret', 'a/../../b', './x', 'a//b', 'C:/x', 'a\\b', 7]) {
-      assert.notStrictEqual(bodyFileProblem(bad), null, `should refuse ${JSON.stringify(bad)}`);
-    }
   });
 });

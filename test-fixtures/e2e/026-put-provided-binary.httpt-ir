@@ -9,6 +9,6 @@
   ],
   "body": {
     "type": "provided",
-    "file": "026-put-provided-file.body.bin"
+    "content": 0
   }
 }

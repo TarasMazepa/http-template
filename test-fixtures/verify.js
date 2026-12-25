@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const { E2E_DIR, getFixtureBaseNames, bodyFileProblem } = require('../js/packages/test-utils/index.js');
+const { E2E_DIR, getFixtureBaseNames } = require('../js/packages/test-utils/index.js');
 
 describe('E2E Matrix Validation', () => {
   it('should verify all required files exist and are well-formed', () => {
@@ -50,7 +50,7 @@ describe('E2E Matrix Validation', () => {
       }
     }
 
-    // 4. Check each IR's shape as a request or a response, and claim a body kept in a file
+    // 4. Check each IR's shape as a request or a response
     for (const base of baseNames) {
       const irPath = path.join(E2E_DIR, `${base}.httpt-ir`);
       if (!fs.existsSync(irPath)) continue;
@@ -66,18 +66,6 @@ describe('E2E Matrix Validation', () => {
         for (const field of ['uri', 'host', 'reason', 'type']) {
           if (ir[field] !== undefined) assert.fail(`${base}.httpt-ir: a response has no "${field}"`);
         }
-      }
-
-      if (ir.body && ir.body.file !== undefined) {
-        const problem = bodyFileProblem(ir.body.file);
-        if (problem) assert.fail(`${base}.httpt-ir: body "file" ${problem}`);
-        if (!fs.existsSync(path.join(E2E_DIR, ir.body.file))) {
-          assert.fail(`${base}.httpt-ir: body file is missing: ${ir.body.file}`);
-        }
-        if (ir.body.type === 'provided' && ir.body.content !== undefined) {
-          assert.fail(`${base}.httpt-ir: a provided body has "file" or "content", not both`);
-        }
-        claimedFiles.add(ir.body.file);
       }
     }
 

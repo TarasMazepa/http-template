@@ -2,4 +2,3 @@ PUT /api/files/{{ file-id | url }} HTTP/1.1
 Host: api.example.com
 Content-Type: application/octet-stream
 :httpt-body-type: provided
-:httpt-body-file: 026-put-provided-file.body.bin

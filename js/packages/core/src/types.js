@@ -8,7 +8,6 @@
  * @typedef {Object} HttptBody
  * @property {"text"|"base64"|"json"|"provided"} type
  * @property {any} [content] - The payload data (String for "text" and "base64", Object/Array for "json", the stream index for "provided")
- * @property {string} [file] - A file holding the body's bytes, relative to the IR file's folder (e.g., "response.body.zip")
  */
 
 /**

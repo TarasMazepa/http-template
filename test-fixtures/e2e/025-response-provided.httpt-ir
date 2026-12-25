@@ -8,6 +8,6 @@
   ],
   "body": {
     "type": "provided",
-    "file": "025-response-provided-file.body.zip"
+    "content": 0
   }
 }

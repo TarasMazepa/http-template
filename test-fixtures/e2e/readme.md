@@ -16,7 +16,7 @@ The parser's primary job is to deconstruct a hydrated `.httpt-r` string into a s
 
 ## The Testing Matrix
 
-To ensure the parser is robust, fixtures are designed across the nine dimensions below. Each test case should be named using the `###-description` pattern.
+To ensure the parser is robust, fixtures are designed across the eight dimensions below. Each test case should be named using the `###-description` pattern.
 
 ### 1. Body Type Logic
 
@@ -78,25 +78,17 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 * **Same Body Types:** `json`, `text`, `base64` and `provided` behave as they do for a request, and a response without a body omits `body`.
 * **Not Dispatched:** A test runner that executes IRs against an echo server skips response fixtures, and an execution adapter refuses a response IR.
 
-### 9. Bodies Kept in Files
-
-* **Provided with a File:** `:httpt-body-file` on a `provided` body gives `{ "type": "provided", "file": "..." }`, with no `content`.
-* **Inline and a File:** `:httpt-body-file` on a `json`, `text` or `base64` body keeps `content` and adds `file`.
-* **Artifact Stripping:** `:httpt-body-file` is consumed and removed from the IR `headers`, as `:httpt-body-type` is.
-* **Path Rule:** `file` is relative to the IR file's folder and stays inside it (not absolute, no `..`).
-
 ## Test Runner Specification
 
 ### File Specification
 
-A complete test case consists of these files (the stream file and the body file only when the case has one):
+A complete test case consists of these files (the stream file only when the case has one):
 * `*.httpt` : Source template.
 * `*.data.json` : Pure configuration variables (strictly no stream references).
 * `[exact-referencing-filename]-provided-stream-[index]` : Stream file containing raw binary or text data, strictly with NO file extensions. The integer `[index]` in the filename directly correlates to the integer `content` index in the `StreamDefinition`. For example, if a stream is referenced in `006-post-provided.httpt-ir`, the stream file MUST be named `006-post-provided.httpt-ir-provided-stream-0`. If it is referenced in `004.data.json`, it MUST be named `004.data.json-provided-stream-0`.
 * `*.httpt-r` : The hydrated request (resolved).
 * `*.httpt-ir` : Expected Intermediate Representation (IR).
 * `*.httpt-map` : Index Shift Map.
-* `[base-name].body.[ext]` : The bytes of a body kept in a file, named by `body.file` in the `.httpt-ir`. Unlike a stream file it has an extension, chosen for its content type. To execute such an IR, the test runner opens this file and passes it as the body stream.
 
 ### Workflow & Hydration Signature
 

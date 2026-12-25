@@ -198,7 +198,6 @@ X-Custom-Tracking: xyz789
 The `"body"` key is a reserved keyword in the `data` context object. It must strictly adhere to the `StreamDefinition` schema (`{ "type": "...", "content": "..." }`).
 
 * **Dynamic Body Injection Mechanism** / Injects / the pseudo-header `:httpt-body-type: ${data.body.type}` into the HTTP Head (using the same lookahead buffer mechanism as dynamic headers) if `data.body` is present, and then appends the body content after the double-newline boundary.
-* **A Body Kept in a File:** If `data.body.file` is present, the hydrator also injects the pseudo-header `:httpt-body-file: ${data.body.file}` *(see Section 1.4.8)*.
 * **Strict Conflict Prevention:** If `data.body` is provided, the source `.httpt` template MUST NOT contain its own body.
 * **Implementation Note (O(1) Collision Detection):** To maintain the single-pass memory footprint, the state machine should transition to a 'Body' state after the double-newline. If it reads any non-whitespace character from the source template while in this state AND `data.body` is defined, it must immediately throw a `BodyConflictError` (see Appendix A).
 
@@ -226,9 +225,7 @@ Because the hydrated `.httpt-r` and `.httpt-ir` files are flat text streams, the
 * `:httpt-body-type: text` (Default): Signals that the body is a standard UTF-8 string. This is the default if no pseudo-header is present.
 - `:httpt-body-type: json`: Signals that the body is a JSON string. The Parse Stage **must** buffer this content and parse it into a native JSON object or array for the IR `content` field. (Note: This is an exception to the O(1) body handoff rule, as the parser must read the full body to perform validation and conversion).
 
-A second pseudo-header, `:httpt-body-file`, names a file that holds the body's bytes *(see Section 1.4.8)*. Its value is the path, e.g. `:httpt-body-file: report.body.zip`, and the parser copies it to the IR `body.file`.
-
-**Implementation Note:** The parser consumes these pseudo-headers to set the IR `body.type` and `body.file` and **MUST strictly remove them** from the final header set. They are internal artifacts and are never part of the executed HTTP message. Both are recognized case-insensitively.
+**Implementation Note:** The parser consumes this pseudo-header to set the IR `body.type` and **MUST strictly remove it** from the final header set. It is an internal artifact and is never part of the executed HTTP message. It is recognized case-insensitively.
 
 ### 1.4.3 The StreamDefinition Schema
 
@@ -236,7 +233,6 @@ The `StreamDefinition` schema is a unified data contract applied to both the `da
 
 * `type`: Indicates how the execution client should handle the content (`text` | `base64` | `json` | `provided`).
 * `content`: The actual payload data or a reference to it. For `provided` types, `content` explicitly acts as the integer index pointing directly to the native memory object residing at that index in the `streams` array.
-* `file` *(Optional, on a `body` only)*: The path of a file that holds the body's bytes *(see Section 1.4.8)*.
 
 ### 1.4.4 Stream Reference Validation
 
@@ -270,12 +266,13 @@ The JSON object represents the fully resolved message, stripped of all internal 
   * `type`: Indicates how the execution client should handle the content. Strict allowed values:
     * `"text"`: A standard UTF-8 string payload (used for URL-encoded forms, XML, HTML, or raw strings). The executor sends it exactly as-is.
     * `"base64"`: A Base64 encoded string. The executor must decode this into a raw byte array before sending over the wire.
-    * `"json"`: A JSON object or array. The executor natively stringifies this object (e.g., JSON.stringify()) before sending, avoiding the need for double-escaped strings in the IR. The IR holds the parsed value, not the original bytes: whitespace, the precision of large numbers and duplicate keys do not survive. A writer that needs a body byte for byte uses `"text"`, `"base64"` or a `file`.
+    * `"json"`: A JSON object or array. The executor natively stringifies this object (e.g., JSON.stringify()) before sending, avoiding the need for double-escaped strings in the IR. The IR holds the parsed value, not the original bytes: whitespace, the precision of large numbers and duplicate keys do not survive. A writer that needs a body byte for byte uses `"text"` or `"base64"`, or keeps the bytes outside the IR as a `"provided"` body.
     * `"provided"`: Indicates the payload is provided out-of-band at runtime (e.g., passing a file stream, Blob, or Buffer directly to the execution function).
   * `content`: The actual payload data (String for `text`/`base64`, Object/Array for `json`). When the type is `"provided"`, this explicitly links to a stream index (Integer).
-  * `file` *(Optional)*: The path of a file that holds the body's bytes *(see Section 1.4.8)*.
 
-**Unknown fields:** A reader MUST ignore any field it does not know, at the root or inside `body`, and MUST NOT fail because of it. A writer may therefore add fields of its own to an IR; this specification neither supports nor forbids them, and defines no dedicated field for them. Future versions of this specification may add fields, so a writer should give its own fields names unlikely to collide with them (for example, prefixed with its project's name).
+**Unknown fields:** A reader MUST ignore any field it does not know, at the root, inside `body` or inside a header object, and MUST NOT fail because of it. A writer may therefore add fields of its own to an IR; this specification neither supports nor forbids them, and defines no dedicated field for them. Future versions of this specification may add fields, so a writer should give its own fields names unlikely to collide with them (for example, prefixed with its project's name).
+
+**Where the bytes of a `provided` body are kept** is outside this specification. A program that stores IR files on disk, such as a recorder of exchanges, may keep a body's bytes in a file beside the IR and name that file in a field of its own, as above. To a reader that does not know the field, the body is an ordinary `provided` body.
 
 ### 1.4.7 Requests and Responses
 
@@ -306,31 +303,6 @@ An IR MUST have exactly one of `method` and `status`. There is no separate field
 * `[STATUS]` is three digits and becomes the integer `status`.
 * **The reason phrase is accepted and dropped.** `HTTP/1.1 200 OK` and `HTTP/1.1 200` produce the same IR. The phrase follows from the status and HTTP/2 does not send one, so the IR has no field for it.
 * A response has no `host`: the `Host` header is extracted only from a request.
-
-### 1.4.8 Bodies Kept in Files
-
-A body's bytes can be kept in a file next to the IR instead of, or as well as, inside it. The optional `file` on `body` names that file. It is what makes a large or binary body usable with ordinary tools (`unzip`, an image viewer, a spreadsheet) while the IR stays small and readable.
-
-* **A `provided` body with a `file`:** the bytes are only in that file, and `content` is omitted. This is the stored form of a `provided` body: without `file`, the bytes come from the stream at index `content`, as before.
-
-  ```json
-  "body": { "type": "provided", "file": "response.body.zip" }
-  ```
-
-* **A `text`, `json` or `base64` body with a `file`:** the same body twice. `content` is the body in the form its `type` says, and the file is its bytes. A reader picks whichever suits it; an executor sends `content`.
-
-**The path:**
-
-* It is relative to the folder of the IR file, with `/` between folders.
-* It MUST stay inside that folder: not absolute, and with no `..` segment. A reader MUST refuse a path that does not, so a folder of IR files can be moved or copied as a whole and cannot point outside itself.
-* A reader that holds an IR without a location (piped, or in memory) must be told the folder to resolve `file` against.
-* The name is the writer's choice. The recommended one is the IR file's name without its extension, then `.body.` and an extension that fits the content type: `response.httpt-ir` with `response.body.zip`. The extension is what lets tools and the operating system recognise the file.
-
-**The bytes:** the file holds exactly the body, as the program holds it *(see Section 1.4.1)*, with no encoding of its own. A writer that received a compressed body and holds it decompressed writes the decompressed bytes, while the headers stay as received, so `Content-Encoding` and `Content-Length` may not describe the file. Encoding a file on its way into a message, such as Base64 inside a JSON field, is the template's work (`stream-as-base64`), not the IR's.
-
-**In `.httpt` and `.httpt-r`:** the `:httpt-body-file` pseudo-header carries the path *(see Section 1.4.2)*.
-
-**Execution:** the caller opens the file and passes it to the execution adapter as the body stream, exactly as it passes a provided stream. Adapters do not read the file system themselves.
 
 ## 1.5 End-to-End Examples
 
@@ -536,40 +508,6 @@ The Parse Stage will output the following IR JSON. The reason phrase is dropped,
     }
   }
 }
-```
-
-### 1.5.6 Example 6: A Body Kept in a File
-
-A response whose body is a spreadsheet, preserved as two files in one folder:
-
-```text
-response.httpt-ir
-response.body.xlsx
-```
-
-**`response.httpt-ir`**
-```json
-{
-  "schema-version": "1.0",
-  "status": 200,
-  "version": "HTTP/1.1",
-  "headers": [
-    { "name": "Content-Type", "value": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }
-  ],
-  "body": {
-    "type": "provided",
-    "file": "response.body.xlsx"
-  }
-}
-```
-
-The same message as `.httpt-r`:
-
-```http
-HTTP/1.1 200
-Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-:httpt-body-type: provided
-:httpt-body-file: response.body.xlsx
 ```
 
 ## 1.6 Design Decisions & Trade-offs
