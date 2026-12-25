@@ -1,0 +1,12 @@
+{
+  "schema-version": "1.0",
+  "status": 200,
+  "version": "HTTP/1.1",
+  "headers": [
+    { "name": "Content-Type", "value": "image/png" }
+  ],
+  "body": {
+    "type": "base64",
+    "content": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+  }
+}

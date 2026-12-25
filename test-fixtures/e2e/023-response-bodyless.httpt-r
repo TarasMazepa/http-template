@@ -1,0 +1,4 @@
+HTTP/1.1 204
+ETag: "v42"
+Set-Cookie: session=abc123
+Set-Cookie: seen=1

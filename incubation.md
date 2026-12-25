@@ -40,6 +40,7 @@ The execution of an .httpt file consists of three stages: Hydrate, Parse, and Ex
 * **Parse Stage Mechanism (Parser)** / Deconstructs / the hydrated `.httpt-r` string or stream using a fast parser designed for a strict subset of HTTP.
   * **Separation of Head and Body:** The parser scans the hydrated string or stream strictly for the first double newline (`\r\n\r\n` or `\n\n`). Everything before is the Head; everything after is the Body. *(See Design Note: Line Endings in Section VII for rationale).* If the parser reaches the End of File (EOF) before encountering a double newline, it must gracefully finalize the Head state and assume the request has no body.
   * **Head Parsing:** The Request Line and Headers are parsed using fast, string splitting. The Request Line is split by spaces, and headers are split by the first colon (`:`).
+  * **Request or Response:** The first line decides which message the text is. If its first token begins with `HTTP/`, it is a Status-Line and the result is a response; otherwise it is a Request-Line and the result is a request. *(See Section 1.4.7).*
   * **O(1) Body Handoff:** The parser stops reading exactly at the double newline boundary. The unread remainder of the stream (the Body) is handed off directly to the downstream execution client without being buffered or mapped into memory.
   * **Error Handling:** Syntax errors (like malformed headers) caught during this string splitting must still query the **Index Shift Map** to point the error back to the exact character index in the user's original `.httpt` file.
 * **Execute Stage Mechanism** / Hands off / the fully resolved request to the execution client (e.g., `fetch`, `curl`) if the parsed request is valid.
@@ -210,6 +211,11 @@ To ensure maximum portability across execution environments (Dart, Node.js, CLI)
 
 *(Note: While the Intermediate Representation is structurally a standard JSON object, it is saved to disk using the proprietary `.httpt-ir` extension to maintain the ecosystem namespace and avoid tooling conflicts).*
 
+An IR describes one HTTP message: a request or a response *(see Section 1.4.7)*. Two properties hold for both:
+
+* **It is the message as a program holds it, not the bytes on the wire.** An IR written from what an HTTP client reports carries that client's view of the message: header names may be lower-cased, repeated headers merged, and a compressed body already decompressed. HTTP/2 and HTTP/3 messages, which have no text form on the wire, are described with the same fields. The IR makes no promise of wire fidelity.
+* **It has no direction.** Nothing in an IR says whether the message was sent, was received, or is yet to be sent. The same response IR can be what a server is about to answer with, what a client received, or what a test expects.
+
 ### 1.4.2 Bridging the Representation Gap
 
 Because the hydrated `.httpt-r` and `.httpt-ir` files are flat text streams, the parser needs a mechanism to determine the body type without content-sniffing. This is handled via the `:httpt-body-type` pseudo-header:
@@ -219,7 +225,7 @@ Because the hydrated `.httpt-r` and `.httpt-ir` files are flat text streams, the
 * `:httpt-body-type: text` (Default): Signals that the body is a standard UTF-8 string. This is the default if no pseudo-header is present.
 - `:httpt-body-type: json`: Signals that the body is a JSON string. The Parse Stage **must** buffer this content and parse it into a native JSON object or array for the IR `content` field. (Note: This is an exception to the O(1) body handoff rule, as the parser must read the full body to perform validation and conversion).
 
-**Implementation Note:** The parser consumes this pseudo-header to set the IR `body.type` and **MUST strictly remove it** from the final header set. It is an internal artifact and is never part of the executed HTTP request.
+**Implementation Note:** The parser consumes this pseudo-header to set the IR `body.type` and **MUST strictly remove it** from the final header set. It is an internal artifact and is never part of the executed HTTP message. It is recognized case-insensitively.
 
 ### 1.4.3 The StreamDefinition Schema
 
@@ -245,23 +251,58 @@ The following rules dictate how streams are handled during execution:
 
 ### 1.4.6 IR JSON Schema
 
-The JSON object represents the fully resolved request, stripped of all internal parsing artifacts.
+The JSON object represents the fully resolved message, stripped of all internal parsing artifacts. It has exactly one of `method` (a request) and `status` (a response); *see Section 1.4.7*.
 
 * **`schema-version`**: The version of the IR structure (currently `"1.0"`).
-* **`host`**: The extracted target host/authority for the request (e.g., `"api.example.internal"`). Note: The Parse Stage should extract the `Host` header (or `:authority` pseudo-header) to populate this root field.
-* **`method`**: The HTTP method (e.g., `GET`, `POST`).
-* **`uri`**: The exact target path and query string (e.g., `/api/v1/search?q=term`).
+* *A request only:*
+  * **`host`**: The extracted target host/authority for the request (e.g., `"api.example.internal"`). Note: The Parse Stage should extract the `Host` header (or `:authority` pseudo-header) to populate this root field.
+  * **`method`**: The HTTP method (e.g., `GET`, `POST`).
+  * **`uri`**: The exact target path and query string (e.g., `/api/v1/search?q=term`).
+* *A response only:*
+  * **`status`**: The status code, as an integer (e.g., `200`, `404`).
 * **`version`**: The HTTP protocol version (e.g., `HTTP/1.1`).
 * **`headers`**: An array of key-value objects. An array is used instead of a standard JSON dictionary to safely preserve multiple headers with the exact same name without data loss.
 * `body` *(Optional)*: An object defining the payload structure using the `StreamDefinition` schema.
   * `type`: Indicates how the execution client should handle the content. Strict allowed values:
     * `"text"`: A standard UTF-8 string payload (used for URL-encoded forms, XML, HTML, or raw strings). The executor sends it exactly as-is.
     * `"base64"`: A Base64 encoded string. The executor must decode this into a raw byte array before sending over the wire.
-    * `"json"`: A JSON object or array. The executor natively stringifies this object (e.g., JSON.stringify()) before sending, avoiding the need for double-escaped strings in the IR.
+    * `"json"`: A JSON object or array. The executor natively stringifies this object (e.g., JSON.stringify()) before sending, avoiding the need for double-escaped strings in the IR. The IR holds the parsed value, not the original bytes: whitespace, the precision of large numbers and duplicate keys do not survive. A writer that needs a body byte for byte uses `"text"` or `"base64"`, or keeps the bytes outside the IR as a `"provided"` body.
     * `"provided"`: Indicates the payload is provided out-of-band at runtime (e.g., passing a file stream, Blob, or Buffer directly to the execution function).
   * `content`: The actual payload data (String for `text`/`base64`, Object/Array for `json`). When the type is `"provided"`, this explicitly links to a stream index (Integer).
 
-**Unknown fields:** A reader MUST ignore any field it does not know, at the root or inside `body`, and MUST NOT fail because of it. A writer may therefore add fields of its own to an IR; this specification neither supports nor forbids them, and defines no dedicated field for them. Future versions of this specification may add fields, so a writer should give its own fields names unlikely to collide with them (for example, prefixed with its project's name).
+**Unknown fields:** A reader MUST ignore any field it does not know, at the root, inside `body` or inside a header object, and MUST NOT fail because of it. A writer may therefore add fields of its own to an IR; this specification neither supports nor forbids them, and defines no dedicated field for them. Future versions of this specification may add fields, so a writer should give its own fields names unlikely to collide with them (for example, prefixed with its project's name).
+
+**Where the bytes of a `provided` body are kept** is outside this specification. A program that stores IR files on disk, such as a recorder of exchanges, may keep a body's bytes in a file beside the IR and name that file in a field of its own, as above. To a reader that does not know the field, the body is an ordinary `provided` body.
+
+### 1.4.7 Requests and Responses
+
+An IR describes a request or a response, and its own fields say which:
+
+* A **request** has `method`, `uri` and `host`, and no `status`.
+* A **response** has `status`, and no `method`, `uri` or `host`.
+
+An IR MUST have exactly one of `method` and `status`. There is no separate field naming the kind, and the name of the file does not decide it: `request.httpt-ir` and `response.httpt-ir` are a convenient convention for an exchange kept in one folder, but an IR that is piped, renamed or held in memory still says what it is. Everything else (`schema-version`, `version`, `headers`, `body`) is the same for both, and so are the templating syntax, dynamic header and body injection, and the body types.
+
+**What a response IR is for:**
+
+* **Templating a server's responses:** a server or a mock hydrates a response template, parses it into a response IR, and answers with it. This mirrors what a client does with a request.
+* **Preserving responses:** the ones a client received and the ones a server sent, in one form that ordinary tools can read.
+* **Asserting:** a test compares the response it got with an expected response IR.
+* **Replaying:** a mock answers with preserved response IRs, so tests run on real answers.
+
+**The Status-Line.** In a `.httpt` or `.httpt-r` file a response begins with a Status-Line in place of the Request-Line:
+
+```http
+[HTTP_VERSION] [STATUS]
+[Header-Name]: [Header-Value]
+
+[Optional Body]
+```
+
+* The parser tells the two apart by the first token of the first line: a Status-Line begins with `HTTP/`.
+* `[STATUS]` is three digits and becomes the integer `status`.
+* **The reason phrase is accepted and dropped.** `HTTP/1.1 200 OK` and `HTTP/1.1 200` produce the same IR. The phrase follows from the status and HTTP/2 does not send one, so the IR has no field for it.
+* A response has no `host`: the `Host` header is extracted only from a request.
 
 ## 1.5 End-to-End Examples
 
@@ -433,6 +474,42 @@ The Parse Stage will output the following IR JSON:
 }
 ```
 
+### 1.5.5 Example 5: A Response
+
+Given the following hydrated `.httpt-r` string:
+
+```http
+HTTP/1.1 404 Not Found
+Content-Type: application/json
+Set-Cookie: session=abc123
+Set-Cookie: seen=1
+:httpt-body-type: json
+
+{ "error": "no such user", "id": 123 }
+```
+
+The Parse Stage will output the following IR JSON. The reason phrase is dropped, and there is no `method`, `uri` or `host`:
+
+```json
+{
+  "schema-version": "1.0",
+  "status": 404,
+  "version": "HTTP/1.1",
+  "headers": [
+    { "name": "Content-Type", "value": "application/json" },
+    { "name": "Set-Cookie", "value": "session=abc123" },
+    { "name": "Set-Cookie", "value": "seen=1" }
+  ],
+  "body": {
+    "type": "json",
+    "content": {
+      "error": "no such user",
+      "id": 123
+    }
+  }
+}
+```
+
 ## 1.6 Design Decisions & Trade-offs
 
 ### 1.6.1 Design Note: Transport Protocol & Scheme
@@ -600,18 +677,14 @@ const hydrated = await hydrate(templateStream, data);
 # 3. Future Explorations
 
 
-## 3.1 Response Templating
+## 3.1 Working with Responses
 
-While HTTP Template is currently designed around HTTP requests, the underlying RFC 9112 structure for HTTP responses is nearly identical (differing only by replacing the Request-Line with a Status-Line).
+The response IR and the Status-Line are specified *(see Section 1.4.7)*. Because the Hydrate Stage is agnostic to whether it is processing a request or a response, a response template needs nothing new from it. What is not yet specified is the code around a response IR:
 
-Expanding HTTP Template to template responses unlocks two powerful workflows:
-
-Mocking: Standing up local mock servers that serve hydrated .httpt response templates.
-Asserting: Firing a real request and verifying the server's output against a .httpt response template during integration testing.
-Because the Hydrate Stage is agnostic to whether it is processing a request or a response, supporting this requires minimal Processing Workflow changes:
-
-Parser State: The parser's Request Line evaluation must branch at the root to accept either a Request-Line or a Status-Line.
-IR Schema: The Intermediate Representation (IR) JSON must introduce a root type field (e.g., "type": "request" | "response") so the downstream Execute Stage knows how to interpret the payload.
+* **Answering:** adapters that answer with a response IR, the counterpart of `dispatch*`. Where a server's handler returns a response object, the adapter converts the IR and its body stream into that object; where a handler writes to a response it was given, the adapter sets the status and headers and pipes the body.
+* **Capturing:** the reverse conversions, from an HTTP client's request and response objects to IRs, for preserving the exchanges a program makes.
+* **Mocking:** standing up a local server that answers with hydrated response templates or with preserved response IRs.
+* **Asserting:** firing a real request and verifying the server's answer against an expected response IR during integration testing.
 
 ## 3.2 Roadmap & Contributing
 

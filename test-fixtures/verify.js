@@ -50,7 +50,26 @@ describe('E2E Matrix Validation', () => {
       }
     }
 
-    // 4. Check for orphans (files that don't belong to any suite)
+    // 4. Check each IR's shape as a request or a response
+    for (const base of baseNames) {
+      const irPath = path.join(E2E_DIR, `${base}.httpt-ir`);
+      if (!fs.existsSync(irPath)) continue;
+      const ir = JSON.parse(fs.readFileSync(irPath, 'utf-8'));
+
+      const isRequest = ir.method !== undefined;
+      const isResponse = ir.status !== undefined;
+      if (isRequest === isResponse) {
+        assert.fail(`${base}.httpt-ir must have exactly one of "method" and "status"`);
+      }
+      if (isResponse) {
+        if (!Number.isInteger(ir.status)) assert.fail(`${base}.httpt-ir: "status" must be an integer`);
+        for (const field of ['uri', 'host', 'reason', 'type']) {
+          if (ir[field] !== undefined) assert.fail(`${base}.httpt-ir: a response has no "${field}"`);
+        }
+      }
+    }
+
+    // 5. Check for orphans (files that don't belong to any suite)
     const orphans = allFiles.filter(f => !claimedFiles.has(f));
     if (orphans.length > 0) {
       assert.fail(`Found orphaned or improperly named files in e2e/: ${orphans.join(', ')}`);

@@ -80,7 +80,7 @@ function binarizeIr(ir, providedContent = null) {
         rawBuffer = Buffer.from(result.body.content, 'base64');
         break;
       case 'provided':
-        rawBuffer = providedContent ? Buffer.from(providedContent, 'utf8') : Buffer.alloc(0);
+        rawBuffer = providedContent ? Buffer.from(providedContent) : Buffer.alloc(0);
         break;
       default:
         rawBuffer = Buffer.alloc(0);
@@ -96,6 +96,13 @@ function binarizeIr(ir, providedContent = null) {
     }
   }
   return result;
+}
+
+/**
+ * An IR describes a response when it has a `status`, and a request when it has a `method`.
+ */
+function isResponseIr(ir) {
+  return ir !== null && typeof ir === 'object' && ir.status !== undefined;
 }
 
 function getFixtureBaseNames() {
@@ -146,7 +153,7 @@ function loadE2eFixtures() {
       const potentialStreamPath = path.join(E2E_DIR, streamFileName);
 
       if (fs.existsSync(potentialStreamPath)) {
-        streamContent = fs.readFileSync(potentialStreamPath, 'utf8');
+        streamContent = fs.readFileSync(potentialStreamPath);
         streamFilePath = potentialStreamPath;
       }
     }
@@ -184,4 +191,4 @@ function normalizeForEchoServer(expectedIR, serverIR, adapterName) {
   }
 }
 
-module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames };
+module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames, isResponseIr };

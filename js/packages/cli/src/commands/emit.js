@@ -15,6 +15,9 @@ const { dispatchFetch } = require('@httpt/core');
  */
 function dispatchCurl(ir, scheme, bodyStream = null) {
   return new Promise((resolve, reject) => {
+    if (ir.method === undefined) {
+      throw new TypeError('Cannot dispatch an IR without "method": only a request is sent');
+    }
     const url = `${scheme}://${ir.host}${ir.uri}`;
     const args = ['-s', '-v', '-X', ir.method];
 

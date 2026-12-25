@@ -1,0 +1,6 @@
+HTTP/1.1 200
+Content-Type: application/json
+X-Request-Id: {{ request-id | raw }}
+:httpt-body-type: json
+
+{"id": {{ user-id | raw }}, "name": {{ user-name | json-value }}}

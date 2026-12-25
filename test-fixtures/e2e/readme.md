@@ -16,7 +16,7 @@ The parser's primary job is to deconstruct a hydrated `.httpt-r` string into a s
 
 ## The Testing Matrix
 
-To ensure the parser is robust, fixtures are designed across six distinct dimensions. Each test case should be named using the `###-description` pattern.
+To ensure the parser is robust, fixtures are designed across the eight dimensions below. Each test case should be named using the `###-description` pattern.
 
 ### 1. Body Type Logic
 
@@ -64,18 +64,25 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 * **Spacing:** Handling extra spaces between Method, URI, and Version.
 * **Special URIs:** Absolute URIs in the request line vs. relative paths.
 
-## 7. Dynamic Injection & Hydration Mechanics
+### 7. Dynamic Injection & Hydration Mechanics
 
 * **Dynamic Headers:** Verify that an array provided in `data.headers` is automatically injected into the HTTP Head, correctly formatted, and placed exactly before the first double-newline boundary.
 * **Dynamic Body:** Verify that a StreamDefinition provided in `data.body` automatically injects the `:httpt-body-type:` pseudo-header into the Head and appends the body content after the double-newline boundary.
 * **Strict Collision (BodyConflictError):** Verify that if `data.body` is provided, and the source `.httpt` template contains any non-whitespace characters after its double-newline boundary, the hydrator immediately throws a `BodyConflictError`.
 * **The Identity Template:** Verify that hydrating the minimal Canonical Identity Template (`{{ method | raw }} {{ uri | raw }}...`) with a full `.httpt-ir` JSON context perfectly reconstructs the original request seamlessly.
 
+### 8. Responses
+
+* **Status-Line:** A first line beginning with `HTTP/` makes the message a response: the IR has `status` (an integer) and no `method`, `uri` or `host`.
+* **Reason Phrase:** `HTTP/1.1 404 Not Found` and `HTTP/1.1 404` produce the same IR; the phrase is dropped.
+* **Same Body Types:** `json`, `text`, `base64` and `provided` behave as they do for a request, and a response without a body omits `body`.
+* **Not Dispatched:** A test runner that executes IRs against an echo server skips response fixtures, and an execution adapter refuses a response IR.
+
 ## Test Runner Specification
 
 ### File Specification
 
-A complete test case consists of six files:
+A complete test case consists of these files (the stream file only when the case has one):
 * `*.httpt` : Source template.
 * `*.data.json` : Pure configuration variables (strictly no stream references).
 * `[exact-referencing-filename]-provided-stream-[index]` : Stream file containing raw binary or text data, strictly with NO file extensions. The integer `[index]` in the filename directly correlates to the integer `content` index in the `StreamDefinition`. For example, if a stream is referenced in `006-post-provided.httpt-ir`, the stream file MUST be named `006-post-provided.httpt-ir-provided-stream-0`. If it is referenced in `004.data.json`, it MUST be named `004.data.json-provided-stream-0`.

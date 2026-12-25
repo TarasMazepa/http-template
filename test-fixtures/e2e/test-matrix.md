@@ -1,6 +1,6 @@
 # E2E Test Matrix & Roadmap
 
-This ledger maps our test fixtures to the 7 testing dimensions defined in the `readme.md`. It serves as the roadmap for achieving 100% specification coverage.
+This ledger maps our test fixtures to the 8 testing dimensions defined in the `readme.md`. It serves as the roadmap for achieving 100% specification coverage.
 
 | Fixture ID | Target Dimension | Description | Status |
 | :--- | :--- | :--- | :--- |
@@ -27,3 +27,10 @@ This ledger maps our test fixtures to the 7 testing dimensions defined in the `r
 | `018-bizarre-spacing` | 6. Protocol Edge Cases | Handling extra spaces in the request line. | 🚧 Planned |
 | `019-absolute-uri` | 6. Protocol Edge Cases | Handling absolute URIs in the request line. | 🚧 Planned |
 | `020-malformed-json` | 4. JSON Nuances | Fallback/error handling for invalid JSON bodies. | 🚧 Planned |
+| **Phase 4: Responses** | | | |
+| `021-response-json` | 8. Responses | Status-Line without a phrase, JSON body. | ✅ Implemented |
+| `022-response-status-phrase` | 8. Responses | `404 Not Found`: the reason phrase is dropped. | ✅ Implemented |
+| `023-response-bodyless` | 8. Responses | `204` with repeated `Set-Cookie` and no body. | ✅ Implemented |
+| `024-response-base64` | 8. Responses | Binary body inline as Base64. | ✅ Implemented |
+| `025-response-provided` | 8. Responses | Response whose `provided` body is a zip, kept as a stream file. | ✅ Implemented |
+| `026-put-provided-binary` | 3. The Body | Request whose `provided` body is not valid UTF-8, executed byte for byte. | ✅ Implemented |

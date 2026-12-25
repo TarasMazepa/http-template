@@ -6,10 +6,13 @@
  * Dispatches an httpt IR via the native fetch API.
  * @param {HttptIR} ir
  * @param {string} scheme - e.g., "https", "http"
- * @param {ReadableStream | null} [bodyStream=null]
+ * @param {ReadableStream | null} [bodyStream=null] - The bytes of a "provided" body
  * @returns {Promise<Response>}
  */
 async function dispatchFetch(ir, scheme, bodyStream = null) {
+  if (ir.method === undefined) {
+    throw new TypeError('Cannot dispatch an IR without "method": only a request is sent');
+  }
   const url = new URL(ir.uri, `${scheme}://${ir.host}`).toString();
   const headers = new Headers();
   for (const { name, value } of ir.headers) headers.append(name, value);

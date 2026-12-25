@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const { binarizeIr, normalizeForEchoServer } = require('../index.js');
+const { binarizeIr, normalizeForEchoServer, isResponseIr } = require('../index.js');
 
 describe('Test Utilities', () => {
   it('binarizeIr text conversion', () => {
@@ -45,5 +45,17 @@ describe('Test Utilities', () => {
     assert.deepEqual(serverIR.headers, [
       { name: 'x-custom-header', value: 'Value' }
     ]);
+  });
+
+  it('binarizeIr keeps the bytes of a provided body', () => {
+    const bytes = Buffer.from([0x00, 0x01, 0xfe, 0xff]);
+    const result = binarizeIr({ method: 'PUT', body: { type: 'provided' } }, bytes);
+    assert.deepEqual(result.body, { type: 'base64', content: bytes.toString('base64') });
+  });
+
+  it('isResponseIr tells a response from a request by its status', () => {
+    assert.strictEqual(isResponseIr({ status: 200, version: 'HTTP/1.1', headers: [] }), true);
+    assert.strictEqual(isResponseIr({ method: 'GET', host: '', uri: '/', version: 'HTTP/1.1', headers: [] }), false);
+    assert.strictEqual(isResponseIr(null), false);
   });
 });
