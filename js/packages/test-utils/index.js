@@ -80,7 +80,7 @@ function binarizeIr(ir, providedContent = null) {
         rawBuffer = Buffer.from(result.body.content, 'base64');
         break;
       case 'provided':
-        rawBuffer = providedContent ? Buffer.from(providedContent, 'utf8') : Buffer.alloc(0);
+        rawBuffer = providedContent ? Buffer.from(providedContent) : Buffer.alloc(0);
         break;
       default:
         rawBuffer = Buffer.alloc(0);
@@ -96,6 +96,25 @@ function binarizeIr(ir, providedContent = null) {
     }
   }
   return result;
+}
+
+/**
+ * An IR describes a response when it has a `status`, and a request when it has a `method`.
+ */
+function isResponseIr(ir) {
+  return ir !== null && typeof ir === 'object' && ir.status !== undefined;
+}
+
+/**
+ * Says why a body's `file` is not allowed, or returns null when it is.
+ * The path is relative to the IR file's folder and must stay inside it.
+ */
+function bodyFileProblem(file) {
+  if (typeof file !== 'string' || file === '') return 'must be a non-empty string';
+  if (file.includes('\\')) return 'must use "/" between folders';
+  if (file.startsWith('/') || /^[A-Za-z]:/.test(file)) return 'must be relative';
+  if (file.split('/').some(part => part === '..' || part === '.' || part === '')) return 'must stay inside the folder of the IR file';
+  return null;
 }
 
 function getFixtureBaseNames() {
@@ -141,12 +160,13 @@ function loadE2eFixtures() {
     let streamFilePath = null;
 
     if (ir && ir.body && ir.body.type === 'provided') {
+      // A body kept in a file names it in `file`; otherwise the stream file is found by its index.
       const streamIndex = ir.body.content !== undefined ? ir.body.content : 0;
-      const streamFileName = `${irFile}-provided-stream-${streamIndex}`;
+      const streamFileName = ir.body.file !== undefined ? ir.body.file : `${irFile}-provided-stream-${streamIndex}`;
       const potentialStreamPath = path.join(E2E_DIR, streamFileName);
 
       if (fs.existsSync(potentialStreamPath)) {
-        streamContent = fs.readFileSync(potentialStreamPath, 'utf8');
+        streamContent = fs.readFileSync(potentialStreamPath);
         streamFilePath = potentialStreamPath;
       }
     }
@@ -184,4 +204,4 @@ function normalizeForEchoServer(expectedIR, serverIR, adapterName) {
   }
 }
 
-module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames };
+module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames, isResponseIr, bodyFileProblem };

@@ -76,7 +76,6 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *A `json` body is the parsed value, not the bytes*: whitespace, the precision of large numbers and duplicate keys don't survive, which is what `json` means. No way to carry the original bytes inside it is added: a writer that needs them exactly uses `text` (the same characters, as a string), `base64`, or a `file`. A recorder that hashes a body hashes the bytes it received, before parsing. The specification says this in a sentence and leaves the choice to the writer.
       - *No field of our own for a writer's data* (demand 6): the specification defines no `extensions`, `meta` or `annotations`. A name there carries weight for good, each candidate either sounds official or is vague, and nothing needs it yet. A writer that wants more data in an IR adds fields of its own, which the specification neither supports nor forbids. The one rule it states: a reader ignores fields it doesn't know and doesn't fail on them. The specification may add fields later, so a writer's field can collide with one; a writer avoids that with a name of its own (its project's name as a prefix).
       - *The scheme stays out of band* (demand 5), as section 1.6.1 has it. A recorder keeps what belongs to the exchange in a file of its own, outside this specification: the time and duration, the scheme, port and final URL, who asked (script, run, attempt), the size and hash of each body, and a failure with no response at all (timeout, DNS error, reset), which has no response file to live in.
-    - *Leanings* (2026-12-24, not decided):
       - *File names don't say which side it is*: `request.httpt-ir` and `response.httpt-ir` in a folder per exchange is a good convention, not a rule. An IR is also piped, renamed and held in memory, and must still say what it is.
       - *A stored body is a `provided` body with a `file`* (demands 2 and 3; this replaces demand 2's "not a new meaning for `provided`"): the fixtures already keep a `provided` body's bytes beside the IR, as `<ir-file-name>-provided-stream-<index>`, so a recorded binary body is the on-disk case of `provided`, not another thing. The fixture name has no extension, isn't written in the IR, and carries an index a recorded message doesn't need, so `body` gains one optional `file`: `{ "type": "provided", "file": "response.body.xlsx" }`.
         - *One rule*: with `file`, the bytes are in that file; without it, they come from the stream at index `content`, which on disk is the fixture name. Today's fixtures stay valid.
@@ -84,7 +83,11 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
         - *Inline and a file*: `text`, `json` or `base64` with both `content` and `file` means the same body twice, for a reader to pick.
         - *A file is the body's exact bytes*: `file` has no encoding of its own. Turning a binary file into base64 on the way into a request is the template's work (`stream-as-base64`), and the IR that results holds the text that was sent.
         - *Small binary bodies can stay inline*: `"type": "base64"` keeps one self-contained file, a third larger, that no tool opens without decoding. The writer chooses per body; the specification doesn't set the size.
-        - *Which bytes* (demand 4): the file holds the body after content decoding. That is what `fetch` returns and what `unzip` and `jq` need. The headers stay as received, so `Content-Encoding` and `Content-Length` may not match the file.
+        - *Which bytes* (demand 4): the file holds the body as the program holds it, so after content decoding when the client did that. That is what `fetch` returns and what `unzip` and `jq` need. The headers stay as received, so `Content-Encoding` and `Content-Length` may not match the file.
+        - *The path*: relative to the IR file's folder, `/` between folders, never absolute and never with `..`; a reader refuses any other.
+        - *In `.httpt-r`* (added 2026-12-25 while writing the fixtures; confirm or change): a `:httpt-body-file` pseudo-header carries the path, as `:httpt-body-type` carries the type. Without it `parse` could never produce a `file`, the identity template couldn't reproduce an IR that has one, and a fixture's `.httpt-r` and `.httpt-ir` would disagree.
+        - *Adapters don't open files*: the caller opens `file` and passes the stream, so `dispatchFetch` stays free of the file system.
+    - *Leanings* (2026-12-24, not decided):
       - *Secrets taken out of a stored request* (demand 7): a recorded request carries real credentials, such as `Authorization: Bearer <token>`, and they must not be written to disk. The writer removes the secret and marks the header, so a reader knows the value is incomplete and a replay knows which value to supply: `{ "name": "Authorization", "value": "Bearer ", "redacted": "api-token" }`, where `api-token` is the name of the missing value.
         - *Why not a template tag*: the other way is to write `Bearer {{ api-token | raw }}` in the value. But an IR is by definition what is left after every tag is resolved, so a file with tags in it is a template, not an IR, and readers would have to handle both.
         - [ ] *Open*: secrets in a URL's query or in a body, which have no header object to mark.
@@ -94,13 +97,14 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *Pairing*: nothing in an IR links a response to its request. The recorder's exchange file or its folder does.
       - *Redirects and retries*: one logical call can be several exchanges (`redirect: "manual"` shows each hop), each a request and a response of its own.
     - *Order of work*:
-      - [ ] Responses: specification text for `status` and the one-of rule (rewriting section 3.1's plan of a root `type`), introduced by the uses above, and two or three response fixtures (JSON, binary, bodyless).
+      - [x] Responses: [incubation.md](incubation.md) sections 1.4.7 and 3.1 and example 1.5.5; fixtures `021` (JSON), `023` (bodyless), `024` (binary inline).
       - [x] A reader ignores fields it doesn't know: [incubation.md](incubation.md) section 1.4.6, *Unknown fields*.
-      - [ ] Two statements in the IR section: it is the message as the program holds it, with no direction, and a `json` body is the parsed value.
-      - [ ] A fixture for a status line with a phrase (`HTTP/1.1 200 OK`), parsing to the same IR as one without.
-      - [ ] `body.file` on a `provided` body: the path rules, which bytes it holds, and its relation to the fixtures' stream files.
+      - [x] The two statements: section 1.4.1 (the message as the program holds it, with no direction) and the `json` type in 1.4.6 (the parsed value).
+      - [x] A status line with a phrase: fixtures `022` (`404 Not Found`) and `024` (`200 OK`).
+      - [x] `body.file`: section 1.4.8 and example 1.5.6; fixtures `025` (a response with a zip), `026` (a request, sent through `fetch` and `curl` in the tests) and `027` (JSON inline and in a file). [test-fixtures/verify.js](test-fixtures/verify.js) checks the path rule and that the file exists.
       - [ ] The mark for a removed secret, once the query and body cases are settled.
-      - [ ] Update `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) and decide what `dispatchFetch` does with a response IR and with `body.file`.
+      - [x] `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) is a request or a response; `dispatchFetch` and `dispatchCurl` refuse a response IR.
+      - [ ] Capturing: a function from a client's request and response objects to IRs, with `body.file` written for bodies that go to a file. The first code a recorder needs.
     - **Related**: **ToLook 6** (a schema that checks these shapes).
 
 - [ ] **5. Places Where the Documents Disagree**
@@ -110,7 +114,9 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Investigation**:
     - [ ] *`hydrate`'s return value*: [incubation.md](incubation.md) section 2.5.1 says `{ resolved, map, bodyStream }`; [incubation-js.md](incubation-js.md) says `{ resolvedStream, mapStream, bodyStream }`, and itself names both `ReadableStream` and `AsyncIterable` for the first two (see ToLook 2).
     - [ ] *`provided` in the IR*: the table in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) says `content` is omitted; fixture `006-post-provided.httpt-ir` and the specification have `"content": 0`.
-    - [ ] *Number of test dimensions*: the e2e readme says six, [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) says seven (dynamic injection is the seventh).
+    - [x] *Number of test dimensions*: the e2e readme said six and the matrix seven; both now list nine, with responses and bodies in files.
+    - [ ] *Maps that are off*: the hand-written `.httpt-map` files of `001-simple-get` and `002-post-json` don't match their templates (in `001` the first tag starts at character 21, the map says 20; the second is 20 characters long, the map says 19). Found 2026-12-25 by computing maps for the new fixtures; `003` and `004` agree with the computation. Nothing checks maps yet, since `hydrate` is a stub.
+    - [ ] *The newline that ends a body*: every fixture's `.httpt-r` ends its body with a newline that the IR's `content` leaves out. The specification doesn't say that a final newline is dropped, and a body that really ends with one can't be written.
     - [ ] *Executor names*: the specification's `execute` mentions `executeTarget`, the API reference and the code say `dispatch*`.
     - [ ] *`.httpt-r` and `.httpt-ir` as "flat text streams"* (section 1.4.2): the IR is JSON; the sentence means `.httpt-r`.
     - [ ] *[pipeline-state-space.md](pipeline-state-space.md)* has vectors for the hydrate stage only; parse and dispatch are missing.

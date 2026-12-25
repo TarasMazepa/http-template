@@ -1,0 +1,5 @@
+HTTP/1.1 200
+Content-Type: application/zip
+Content-Disposition: attachment; filename="{{ download-name | raw }}"
+:httpt-body-type: provided
+:httpt-body-file: 025-response-provided-file.body.zip

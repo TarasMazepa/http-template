@@ -1,0 +1,16 @@
+{
+  "schema-version": "1.0",
+  "status": 200,
+  "version": "HTTP/1.1",
+  "headers": [
+    { "name": "Content-Type", "value": "application/json" },
+    { "name": "X-Request-Id", "value": "req-7f3a" }
+  ],
+  "body": {
+    "type": "json",
+    "content": {
+      "id": 123,
+      "name": "Generic User"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "schema-version": "1.0",
+  "status": 404,
+  "version": "HTTP/1.1",
+  "headers": [
+    { "name": "Content-Type", "value": "text/plain" }
+  ],
+  "body": {
+    "type": "text",
+    "content": "No such user: 123"
+  }
+}

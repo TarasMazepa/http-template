@@ -1,0 +1,6 @@
+HTTP/1.1 200
+Content-Type: application/json
+:httpt-body-type: json
+:httpt-body-file: 027-response-json-and-file.body.json
+
+{ "total" : {{ total | raw }},   "items" : [ ] }
