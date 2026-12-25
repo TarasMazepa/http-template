@@ -11,8 +11,8 @@
  * @returns {Promise<Response>}
  */
 async function dispatchFetch(ir, scheme, bodyStream = null) {
-  if (ir.status !== undefined) {
-    throw new TypeError('Cannot dispatch a response IR: only a request (an IR with "method") is sent');
+  if (ir.method === undefined) {
+    throw new TypeError('Cannot dispatch an IR without "method": only a request is sent');
   }
   const url = new URL(ir.uri, `${scheme}://${ir.host}`).toString();
   const headers = new Headers();
