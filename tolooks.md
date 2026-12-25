@@ -146,7 +146,11 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Investigation**:
     - *The check*: walk both files with the map's entries in order. Before the first entry, between entries and after the last, the text of `.httpt` and `.httpt-r` is equal and the two offsets advance together. At an entry, `.httpt` skips `original-length` and `.httpt-r` skips `hydrated-length`. Both files must end together.
     - *Stricter, still cheap*: each skipped piece of `.httpt` is exactly one `{{ ... }}` tag, and no tag is left outside an entry.
-    - [ ] Does it hold for injected headers and bodies (`data.headers`, `data.body`), which add text to `.httpt-r` with no tag in `.httpt`? Either the map has an entry with `original-length` 0, or the rule needs an exception.
+    - *Injected headers and bodies* (a leaning, 2026-12-25): the map is the output of the template and the data together, so it should record text that `data.headers` and `data.body` add, as an entry with `original-length` 0 at the place of injection. Then the check has no exception, and the map is right where it is wrong today: when headers are injected into a template that has a body of its own, every position in the body is shifted and nothing says so.
+      - [ ] Section 1.2 says an entry is made "whenever a tag is resolved"; it would say whenever the output departs from the source.
+      - [ ] Fixtures `009-dynamic-headers` and `010-dynamic-body` have an empty map today and would gain one entry each.
+      - [ ] A fixture with injected headers and a body in the template, which none covers.
+      - [ ] An error inside injected text maps back to the place of injection, though its cause is in the data. Is that enough, or should the entry say where it came from?
     - [ ] Line endings: are the offsets counted before or after `\r\n` is normalised (section 1.6.2)?
     - [ ] Units: characters, UTF-16 units or bytes. A fixture with a non-ASCII value before a tag would settle it.
     - [ ] Fix the maps of `001-simple-get` and `002-post-json`, which this check will fail.
