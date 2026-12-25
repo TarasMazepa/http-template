@@ -1,1 +1,81 @@
-# httpt
+# HTTP Template (httpt)
+
+HTTP templating that is universal and looks like plain HTTP: a template is an HTTP request with `{{ parameter | function }}` placeholders, and it resolves into a structured JSON form of the request that any HTTP client can execute.
+
+```http
+GET /api/v1/search?q={{ search-term | url }} HTTP/1.1
+Host: {{ api-host | raw }}
+Authorization: Bearer {{ auth-token | raw }}
+```
+
+**Status (2026-12-24): shelved in incubation since July 2026, reopened for one narrow use.** The specification is mostly written, the implementation is mostly stubs. The part being picked up now is the Intermediate Representation (`.httpt-ir`) as a format for keeping recorded HTTP requests and responses; see [Current need](#current-need).
+
+## Why it exists
+
+There was no HTTP templating format that is independent of a language or a tool and still reads as the HTTP it produces. The plan was:
+
+1. Write a specification.
+2. Have AI agents implement it in full, in every language worth having.
+3. Ship a CLI on top, usable the way `curl` is.
+
+Step 2 needed test cases an agent could develop against (TDD), language-agnostic so every implementation shares them. Building that set of fixtures turned out to be a large undertaking of its own, and the project was shelved there.
+
+## The pieces
+
+| File kind | What it is |
+| --- | --- |
+| `.httpt` | The template: HTTP text with `{{ }}` tags. |
+| `.data.json` | The values a template is hydrated with. |
+| `.httpt-r` | The resolved template: HTTP text, plus the `:httpt-body-type` pseudo-header. |
+| `.httpt-map` | The Index Shift Map: maps positions in `.httpt-r` back to `.httpt`, for error messages. |
+| `.httpt-ir` | The Intermediate Representation: the request as JSON, the contract between parsing and execution. |
+
+The pipeline is `hydrate` (template + data → `.httpt-r`), `parse` (`.httpt-r` → `.httpt-ir`) and `dispatch` (`.httpt-ir` → a request made by `fetch`, `curl`, Dart's `HttpClient`, …).
+
+Design points worth keeping:
+
+- **`provided` bodies**: a body can be a stream handed over at run time, referenced from the data or the IR by its index in a `streams` array, so a large payload never passes through the template text or memory.
+- **Fixtures as the specification for implementations**: [test-fixtures/e2e/](test-fixtures/e2e/) holds one set of files per case (template, data, resolved text, map, IR, provided streams, expected error), so an implementation in any language is checked against the same vectors.
+- **The identity template**: a two-line template that, hydrated with an IR, reproduces the request, because headers and body can be injected from the data.
+- **Explicit escaping**: every tag names its function (`raw`, `url`, `json-value`, `json-string`, `json-key`, `stream-as-*`); nothing is escaped by guessing.
+
+## Where things are
+
+| Document | Content |
+| --- | --- |
+| [incubation.md](incubation.md) | The specification: template syntax, pipeline, IR schema, SDK API, design notes, future explorations. |
+| [incubation-js.md](incubation-js.md) | Design of the JavaScript SDK's streaming `hydrate`. |
+| [pipeline-state-space.md](pipeline-state-space.md) | The input states the pipeline must handle; only the hydrate stage is filled in. |
+| [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) | What the fixtures cover and how a test runner must use them. |
+| [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) | Fixtures by dimension: 16 written, 4 planned. |
+| [tolooks.md](tolooks.md) | Open questions and work to pick up. |
+
+## Current state
+
+| Area | State |
+| --- | --- |
+| Specification | Written for requests. Responses are a paragraph under future explorations (section 3.1). |
+| Fixtures | 16 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
+| JS `hydrate`, `parse`, `build`, `execute` | Stubs in [js/packages/core/](js/packages/core/). Two attempts at `hydrate` were closed and kept as ToLooks 2 and 3. |
+| JS `dispatchFetch`, `dispatchCurl` | Implemented and tested against the fixtures' IR files. |
+| CLI ([js/packages/cli/](js/packages/cli/)) | Skeleton: `emit` (IR → `curl`) works, `hydrate`, `parse` and `run` are stubs. |
+| Other languages (Dart, …) | Not started. |
+| Static analysis (`verifyContract`) | Specified only. |
+
+Tests: `cd js && npm ci && npm test`.
+
+## Directions
+
+Not being worked on; kept so the project can be resumed.
+
+- **Finish the fixtures**, so an agent can implement `hydrate` and `parse` test-first. This is what stopped the project.
+- **A reference implementation** in JavaScript, then the same in other languages against the same fixtures.
+- **A CLI** that runs a template as `curl` runs a URL.
+- **Responses**: templates for mocking and for asserting on a server's answer (specification section 3.1).
+- **More body formats**: `xml-*` and `yml-*` functions next to `json-*`.
+
+## Current need
+
+A neighbouring project wants to keep every HTTP request it makes and every response it gets, as files an agent can read with ordinary tools, to analyse how endpoints behave. The `.httpt-ir` format is close to what it needs, and it needs only the format: a recorder writes IR files directly, without `hydrate` or `parse`.
+
+What the IR lacks for that (responses, bodies kept in side files, a scheme, a place for a recorder's own fields, marking removed secrets) is in **ToLook 4** in [tolooks.md](tolooks.md).

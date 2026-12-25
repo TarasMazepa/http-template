@@ -261,6 +261,8 @@ The JSON object represents the fully resolved request, stripped of all internal 
     * `"provided"`: Indicates the payload is provided out-of-band at runtime (e.g., passing a file stream, Blob, or Buffer directly to the execution function).
   * `content`: The actual payload data (String for `text`/`base64`, Object/Array for `json`). When the type is `"provided"`, this explicitly links to a stream index (Integer).
 
+**Unknown fields:** A reader MUST ignore any field it does not know, at the root or inside `body`, and MUST NOT fail because of it. A writer may therefore add fields of its own to an IR; this specification neither supports nor forbids them, and defines no dedicated field for them. Future versions of this specification may add fields, so a writer should give its own fields names unlikely to collide with them (for example, prefixed with its project's name).
+
 ## 1.5 End-to-End Examples
 
 
