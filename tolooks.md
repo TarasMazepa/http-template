@@ -110,7 +110,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *`hydrate`'s return value*: [incubation.md](incubation.md) section 2.5.1 says `{ resolved, map, bodyStream }`; [incubation-js.md](incubation-js.md) says `{ resolvedStream, mapStream, bodyStream }`, and itself names both `ReadableStream` and `AsyncIterable` for the first two (see ToLook 2).
     - [ ] *`provided` in the IR*: the table in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) says `content` is omitted; fixture `006-post-provided.httpt-ir` and the specification have `"content": 0`.
     - [x] *Number of test dimensions*: the e2e readme said six and the matrix seven; both now list eight, with responses.
-    - [ ] *Maps that are off*: the hand-written `.httpt-map` files of `001-simple-get` and `002-post-json` don't match their templates (in `001` the first tag starts at character 21, the map says 20; the second is 20 characters long, the map says 19). Found 2026-12-25 by computing maps for the new fixtures; `003` and `004` agree with the computation. Nothing checks maps yet, since `hydrate` is a stub.
+    - [ ] *Maps that are off*: the hand-written `.httpt-map` files of `001-simple-get` and `002-post-json` don't match their templates (in `001` the first tag starts at character 21, the map says 20; the second is 20 characters long, the map says 19). Found 2026-12-25 by computing maps for the new fixtures; `003` and `004` agree with the computation. Nothing checks maps yet, since `hydrate` is a stub; **ToLook 7** is a check that doesn't need it.
     - [ ] *The newline that ends a body*: every fixture's `.httpt-r` ends its body with a newline that the IR's `content` leaves out. The specification doesn't say that a final newline is dropped, and a body that really ends with one can't be written.
     - [ ] *Executor names*: the specification's `execute` mentions `executeTarget`, the API reference and the code say `dispatch*`.
     - [ ] *`.httpt-r` and `.httpt-ir` as "flat text streams"* (section 1.4.2): the IR is JSON; the sentence means `.httpt-r`.
@@ -138,6 +138,18 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
 *(No resolved architectural decisions recorded yet.)*
 
 ---
+
+- [ ] **7. A Test That Checks `.httpt-map` Without `hydrate`**
+  - **Tags**: fixtures, map
+  - **Idea**: Check every fixture's `.httpt-map` by reading its `.httpt` and `.httpt-r` side by side: outside the ranges the map lists, the two files must be identical, character for character. No `hydrate` is needed, so it can run in [test-fixtures/verify.js](test-fixtures/verify.js) today.
+  - **Context**: Raised 2026-12-25. Maps are written by hand and nothing checks them while `hydrate` is a stub; two are already wrong (**ToLook 5**, *Maps that are off*).
+  - **Investigation**:
+    - *The check*: walk both files with the map's entries in order. Before the first entry, between entries and after the last, the text of `.httpt` and `.httpt-r` is equal and the two offsets advance together. At an entry, `.httpt` skips `original-length` and `.httpt-r` skips `hydrated-length`. Both files must end together.
+    - *Stricter, still cheap*: each skipped piece of `.httpt` is exactly one `{{ ... }}` tag, and no tag is left outside an entry.
+    - [ ] Does it hold for injected headers and bodies (`data.headers`, `data.body`), which add text to `.httpt-r` with no tag in `.httpt`? Either the map has an entry with `original-length` 0, or the rule needs an exception.
+    - [ ] Line endings: are the offsets counted before or after `\r\n` is normalised (section 1.6.2)?
+    - [ ] Units: characters, UTF-16 units or bytes. A fixture with a non-ASCII value before a tag would settle it.
+    - [ ] Fix the maps of `001-simple-get` and `002-post-json`, which this check will fail.
 
 ## Related Documentation
 
