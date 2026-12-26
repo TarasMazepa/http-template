@@ -66,7 +66,7 @@ The execution of an .httpt file consists of three stages: Hydrate, Parse, and Ex
   * **Performance:** Achieves O(1) memory overhead since it does not build intermediate data structures for the template logic.
   * **Source Mapping:** The Index Shift Map is generated effortlessly on the fly during this single pass by tracking the integer differences between a `read-cursor` and a `write-cursor` whenever the output departs from the source. That happens in two cases, and each makes one entry: a `{{ parameter | function-name }}` tag is resolved (`original-length` is the tag's length), or text is injected from `data.headers` or `data.body` *(see Sections 2.6 and 2.7)* (`original-length` is `0`, at the place of injection; headers and a body make an entry each). Outside the entries, `.httpt` and `.httpt-r` are identical, character for character.
 * **Parse Stage Mechanism (Parser)** / Deconstructs / the hydrated `.httpt-r` string or stream using a fast parser designed for a strict subset of HTTP.
-  * **Separation of Head and Body:** The parser scans the hydrated string or stream strictly for the first double newline (`\r\n\r\n` or `\n\n`). Everything before is the Head; everything after is the Body. *(See Design Note: Line Endings in Section 7.2 for rationale).* If the parser reaches the End of File (EOF) before encountering a double newline, it must gracefully finalize the Head state and assume the request has no body.
+  * **Separation of Head and Body:** The parser scans the hydrated string or stream strictly for the first double newline (`\r\n\r\n` or `\n\n`). Everything before is the Head; everything after is the Body. *(See Design Note: Line Endings in Section 3.2 for rationale).* If the parser reaches the End of File (EOF) before encountering a double newline, it must gracefully finalize the Head state and assume the request has no body.
   * **The Final Newline:** A text file ends with a newline, and that last newline ends the file, not the body. If the text after the boundary ends with a line ending, the parser drops exactly one, so a `.httpt-r` whose last line is `hello` has the body `hello`. A body that really ends with a newline is written with an empty line after it. This matters for a `text` body; in a `json` or `base64` body, surrounding whitespace carries no meaning.
   * **Head Parsing:** The Request Line and Headers are parsed using fast, string splitting. The Request Line is split by spaces, and headers are split by the first colon (`:`).
   * **Request or Response:** The first line decides which message the text is. If its first token is an HTTP version or is three digits, it is a Status-Line and the result is a response; otherwise it is a Request-Line and the result is a request. *(See Section 4.6).*
@@ -266,6 +266,8 @@ Host: {{ host | raw }}
 This simple 2-line template, when hydrated with an IR JSON context, will perfectly reconstruct any valid HTTP request ($Execute(Parse(r)) == r$) including dynamic headers, binary streams, and bodyless `GET` requests.
 
 ## 3. The Resolved Template (.httpt-r) and the Index Shift Map (.httpt-map)
+
+The text of a `.httpt-r` file is defined by the grammar in [httpt-r.abnf](httpt-r.abnf), written in ABNF, the notation the HTTP RFCs use. The grammar says which texts are well formed; what the parser makes of one is in Sections 1.2, 3.1 and 4.6.
 
 ### 3.1 Bridging the Representation Gap
 

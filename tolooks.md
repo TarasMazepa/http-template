@@ -217,9 +217,17 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - [x] `.httpt-ir`: [httpt-ir.schema.json](httpt-ir.schema.json) (JSON Schema).
       - [x] `.httpt-map`: [httpt-map.schema.json](httpt-map.schema.json) (2026-12-26).
       - [x] `.data.json`: [httpt-data.schema.json](httpt-data.schema.json) (2026-12-26). It takes `StreamDefinition` and the header shape from the IR schema, so they are defined once. All three are run against every fixture by the tests in [js/packages/test-utils/test/](js/packages/test-utils/test/).
-      - [ ] `.httpt-r`: a grammar in ABNF, the notation the HTTP RFCs use: a Request-Line or a Status-Line, headers, the pseudo-header, the blank line, the body.
+      - [x] `.httpt-r`: [httpt-r.abnf](httpt-r.abnf) (2026-12-26), in ABNF, the notation the HTTP RFCs use. It ends with the five rules a grammar can't state. `resolvedProblem` in [js/packages/test-utils/index.js](js/packages/test-utils/index.js) follows it by hand, and [test-fixtures/verify.js](test-fixtures/verify.js) runs it over every fixture.
+        - *Choices the grammar forced*, each open to change:
+          - [ ] *Spaces in the first line*: one or more between tokens, none at the start or end. Planned fixture `018-bizarre-spacing` is about this.
+          - [ ] *Header names* are HTTP tokens, with an optional leading colon for a pseudo-header; no space before the colon.
+          - [ ] *Header values*: any visible characters and UTF-8, with the spaces and tabs around them not part of the value; may be empty.
+          - [ ] *Body type values* are lower case (`json`, not `JSON`), while the name `:httpt-body-type` is matched without regard to case.
+          - [ ] *Line endings*: `\n` or `\r\n`, each line by itself, so a file may mix them.
+          - [ ] *The request target* is any run of visible characters without a space; the grammar doesn't say whether an absolute URI is allowed (planned fixture `019-absolute-uri`).
+        - [ ] The checker is written by hand from the grammar, not generated from it, so the two can drift. A parser generated from the ABNF would close that.
       - [ ] `.httpt`: a grammar in ABNF: text with `{{ parameter | function }}` tags, the function names, escaping a tag. Expected to force decisions the prose never made (which characters a parameter name may have, whether the spaces inside a tag are required, how escaping meets everything else); each becomes a question or a ToLook.
-      - [ ] A way to check the fixtures against the two grammars in CI.
+      - [ ] A way to check the fixtures against the `.httpt` grammar in CI, as `resolvedProblem` does for `.httpt-r`.
       - [ ] As each definition lands, take the matching prose out of [incubation.md](incubation.md).
     - *Verbs: the transformations between artifacts* stay prose, since a grammar can't say "drop the final newline" or "the map must fit both texts": `hydrate` (template and data to `.httpt-r` and a map), `parse` (`.httpt-r` to an IR), `dispatch` (an IR to a request).
     - *Then three documents*, replacing [incubation.md](incubation.md):

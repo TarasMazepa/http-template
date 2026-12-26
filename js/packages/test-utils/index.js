@@ -142,6 +142,53 @@ function mapProblem(template, resolved, map) {
   return null;
 }
 
+/**
+ * Says why a text is not a well-formed resolved template (.httpt-r), or returns null when it is.
+ * It follows the grammar in httpt-r.abnf by hand, with the rules that file lists as beyond a grammar,
+ * except the last (that a json or base64 body is valid), which belongs to the parser.
+ * @param {string} text - the .httpt-r text
+ * @returns {string | null}
+ */
+function resolvedProblem(text) {
+  const TOKEN = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
+  const VERSION = 'HTTP/[0-9](?:\\.[0-9])?';
+  const CHAR = '[\\x21-\\x7e\\u0080-\\uffff]'; // VCHAR / obs-text
+  const boundary = text.match(/\r?\n\r?\n/);
+  const head = boundary ? text.slice(0, boundary.index) : text.replace(/\r?\n$/, '');
+  const lines = head.split(/\r?\n/);
+
+  const start = lines[0];
+  const first = start.split(' ')[0];
+  const isStatusLine = new RegExp(`^(?:${VERSION}|[0-9]{3})$`).test(first);
+  if (isStatusLine) {
+    if (!new RegExp(`^(?:${VERSION} +)?[0-9]{3}(?: +(?:[\\t ]|${CHAR})*)?$`).test(start)) {
+      return `line 1: not a Status-Line: ${JSON.stringify(start)}`;
+    }
+  } else {
+    if (/^ | $/.test(start)) return 'line 1: a Request-Line has no space at its start or end';
+    const parts = start.split(/ +/);
+    if (parts.length < 2 || parts.length > 3) return `line 1: a Request-Line is a method, a target and an optional version: ${JSON.stringify(start)}`;
+    if (!new RegExp(`^${TOKEN}$`).test(parts[0])) return `line 1: not a method: ${JSON.stringify(parts[0])}`;
+    if (!new RegExp(`^${CHAR}+$`).test(parts[1])) return `line 1: not a request target: ${JSON.stringify(parts[1])}`;
+    if (parts.length === 3 && !new RegExp(`^${VERSION}$`).test(parts[2])) {
+      return `line 1: a third token on a Request-Line must be an HTTP version, found ${JSON.stringify(parts[2])}`;
+    }
+  }
+
+  let bodyTypeLines = 0;
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    const m = line.match(new RegExp(`^(:?${TOKEN}):[ \\t]*((?:${CHAR}(?:(?:[ \\t]|${CHAR})*${CHAR})?)?)[ \\t]*$`));
+    if (!m) return `line ${i + 1}: not a header line: ${JSON.stringify(line)}`;
+    if (m[1].toLowerCase() === ':httpt-body-type') {
+      bodyTypeLines++;
+      if (bodyTypeLines > 1) return `line ${i + 1}: :httpt-body-type appears more than once`;
+      if (!['text', 'json', 'base64', 'provided'].includes(m[2])) return `line ${i + 1}: not a body type: ${JSON.stringify(m[2])}`;
+    }
+  }
+  return null;
+}
+
 function getFixtureBaseNames() {
   const files = fs.readdirSync(E2E_DIR);
   return files.filter(f => f.endsWith('.httpt')).map(f => f.replace('.httpt', ''));
@@ -228,4 +275,4 @@ function normalizeForEchoServer(expectedIR, serverIR, adapterName) {
   }
 }
 
-module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames, isResponseIr, mapProblem };
+module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames, isResponseIr, mapProblem, resolvedProblem };

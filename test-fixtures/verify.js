@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const { E2E_DIR, getFixtureBaseNames, mapProblem } = require('../js/packages/test-utils/index.js');
+const { E2E_DIR, getFixtureBaseNames, mapProblem, resolvedProblem } = require('../js/packages/test-utils/index.js');
 
 describe('E2E Matrix Validation', () => {
   it('should verify all required files exist and are well-formed', () => {
@@ -97,6 +97,15 @@ describe('E2E Matrix Validation', () => {
       const boundary = resolved.indexOf('\n\n');
       assert.ok(boundary >= 0, `${base}.httpt-r: no blank line before the body`);
       assert.strictEqual(resolved.slice(boundary + 2), ir.body.text + '\n', `${base}: the body in .httpt-r is not the IR's text followed by one newline`);
+    }
+  });
+
+  it('should have a .httpt-r that is well formed by the grammar in httpt-r.abnf', () => {
+    for (const base of getFixtureBaseNames()) {
+      const resolvedPath = path.join(E2E_DIR, `${base}.httpt-r`);
+      if (!fs.existsSync(resolvedPath)) continue;
+      const problem = resolvedProblem(fs.readFileSync(resolvedPath, 'utf-8'));
+      if (problem) assert.fail(`${base}.httpt-r: ${problem}`);
     }
   });
 });
