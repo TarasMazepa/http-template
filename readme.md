@@ -43,7 +43,12 @@ Design points worth keeping:
 
 | Document | Content |
 | --- | --- |
-| [incubation.md](incubation.md) | The specification: template syntax, pipeline, IR schema, SDK API, design notes, future explorations. |
+| [incubation.md](incubation.md) | The specification's entry point: philosophy, the pipeline, future explorations, and where each section is. |
+| [incubation-httpt.md](incubation-httpt.md) | Specification of the source template, `.httpt`: tags, escaping, header and body injection. |
+| [incubation-httpt-r.md](incubation-httpt-r.md) | Specification of the resolved template, `.httpt-r`, and the Index Shift Map. |
+| [incubation-httpt-ir.md](incubation-httpt-ir.md) | Specification of the Intermediate Representation, `.httpt-ir`. The one to read for writing or reading IR files. |
+| [incubation-examples.md](incubation-examples.md) | End-to-end examples across the formats. |
+| [incubation-sdk.md](incubation-sdk.md) | Specification of an SDK: static analysis, the API reference, the error dictionary. |
 | [incubation-js.md](incubation-js.md) | Design of the JavaScript SDK's streaming `hydrate`. |
 | [httpt-ir.schema.json](httpt-ir.schema.json) | The shape of an `.httpt-ir` file as a JSON Schema, for checking IR files in any language. |
 | [pipeline-state-space.md](pipeline-state-space.md) | The input states the pipeline must handle; only the hydrate stage is filled in. |
@@ -81,4 +86,4 @@ Not being worked on; kept so the project can be resumed.
 
 A neighbouring project wants to keep every HTTP request it makes and every response it gets, as files an agent can read with ordinary tools, to analyse how endpoints behave. The `.httpt-ir` format is close to what it needs, and it needs only the format: a recorder writes IR files directly, without `hydrate` or `parse`.
 
-The IR now covers responses (specification section 1.4.7). Where a recorder keeps the bytes of a large or binary body is left to the recorder, which names the file in a field of its own. A recorder marks the secrets it removed the same way, in fields of its own. So the IR is used as the format of an archive, while the specification describes one message and leaves the archive around it to the recorder. What is still open is code, mainly a function that captures an exchange as IR files, in **ToLook 4** in [tolooks.md](tolooks.md).
+The IR now covers responses ([incubation-httpt-ir.md](incubation-httpt-ir.md), section 1.4.7). Where a recorder keeps the bytes of a large or binary body is left to the recorder, which names the file in a field of its own. A recorder marks the secrets it removed the same way, in fields of its own. So the IR is used as the format of an archive, while the specification describes one message and leaves the archive around it to the recorder. What is still open is code, mainly a function that captures an exchange as IR files, in **ToLook 4** in [tolooks.md](tolooks.md).

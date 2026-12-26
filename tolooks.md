@@ -94,8 +94,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *Pairing*: nothing in an IR links a response to its request. The recorder's exchange file or its folder does.
       - *Redirects and retries*: one logical call can be several exchanges (`redirect: "manual"` shows each hop), each a request and a response of its own.
     - *Order of work*:
-      - [x] Responses: [incubation.md](incubation.md) sections 1.4.7 and 3.1 and example 1.5.5; fixtures `021` (JSON), `023` (bodyless), `024` (binary inline).
-      - [x] A reader ignores fields it doesn't know: [incubation.md](incubation.md) section 1.4.6, *Unknown fields*.
+      - [x] Responses: [incubation-httpt-ir.md](incubation-httpt-ir.md) sections 1.4.7 and 3.1 and example 1.5.5; fixtures `021` (JSON), `023` (bodyless), `024` (binary inline).
+      - [x] A reader ignores fields it doesn't know: [incubation-httpt-ir.md](incubation-httpt-ir.md) section 1.4.6, *Unknown fields*.
       - [x] The two statements: section 1.4.1 (the message as the program holds it, with no direction) and the `json` type in 1.4.6 (the parsed value).
       - [x] A status line with a phrase: fixtures `022` (`404 Not Found`) and `024` (`200 OK`).
       - [x] Bodies in files left to the recorder: one paragraph at the end of section 1.4.6. Fixtures `025` (a response with a `provided` zip) and `026` (a binary `provided` request body, sent through `fetch` and `curl` in the tests) use the stream-file convention.
@@ -123,7 +123,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
 - [ ] **6. A JSON Schema for `.httpt-ir`: What Is Left**
   - **Tags**: spec, ir
   - **Idea**: Publish the IR's shape as a JSON Schema file in this repository, so any tool in any language can check an `.httpt-ir` file, and CI checks every fixture against it.
-  - **Context**: Raised 2026-12-24 with ToLook 4. The IR's shape exists only as prose in [incubation.md](incubation.md) section 1.4.6 and as a JSDoc typedef in [js/packages/core/src/types.js](js/packages/core/src/types.js); [test-fixtures/verify.js](test-fixtures/verify.js) checks that fixture files exist and parse, not their shape. A recorder writing IR files in another project has nothing to check them against.
+  - **Context**: Raised 2026-12-24 with ToLook 4. The IR's shape exists only as prose in [incubation-httpt-ir.md](incubation-httpt-ir.md) section 1.4.6 and as a JSDoc typedef in [js/packages/core/src/types.js](js/packages/core/src/types.js); [test-fixtures/verify.js](test-fixtures/verify.js) checks that fixture files exist and parse, not their shape. A recorder writing IR files in another project has nothing to check them against.
   - **Investigation**:
     - *Why JSON Schema and not TypeScript types*: the goal is implementations in every language, and JSON Schema has validators in all of them and is understood by editors (a `$schema` line gives completion and errors while typing). TypeScript types check only TypeScript code at compile time, not a file on disk. Types can be generated from the schema, so the schema is the one source.
     - *What it can express*: required fields, `status` as an integer, a body with exactly one of `text`, `json`, `base64` and `provided`, each with its one type, exactly one of `method` and `status`, `headers` as an array of `name` and `value`, and unknown fields allowed (ToLook 4: a reader ignores them), so the schema can't catch a misspelt field name such as `staus`. Catching that is possible (a stricter copy of the schema that refuses unknown fields) and left to those who need it.
@@ -164,7 +164,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
 - [ ] **8. The HTTP Version Is Optional, Accepted and Dropped: What Is Left**
   - **Tags**: spec, ir
   - **Idea**: The version no longer travels through the pipeline. A `.httpt` or `.httpt-r` may write one, the parser checks its form and drops it, and the IR has no `version`. Two pieces of this are not done.
-  - **Context**: Decided and written 2026-12-25: [incubation.md](incubation.md) section 1.6.5 has the rule and the reasons. Before that the version was a required IR field, copied from the Request-Line in the first draft; only `dispatchCurl` read it (to pick `--http1.1`, `--http2` and so on), `dispatchFetch` could not, and the fixtures planned for it were never written.
+  - **Context**: Decided and written 2026-12-25: [incubation-httpt-ir.md](incubation-httpt-ir.md) section 1.6.5 has the rule and the reasons. Before that the version was a required IR field, copied from the Request-Line in the first draft; only `dispatchCurl` read it (to pick `--http1.1`, `--http2` and so on), `dispatchFetch` could not, and the fixtures planned for it were never written.
   - **Investigation**:
     - *Decided*:
       - *Fully optional in both lines*: `GET /path` and `GET /path HTTP/1.1` give the same IR; so do `200`, `HTTP/1.1 200` and `HTTP/2 200 OK`.
@@ -175,22 +175,17 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *A fixture for the syntax error*: `GET /my path`. It needs a name for an error of the Parse Stage; Appendix A names only hydration and static-analysis errors.
     - [ ] *Forcing a version where the client can* (a leaning): an option of the adapter, beside the scheme (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag). `dispatchCurl` lost the ability when it stopped reading `ir.version`; nothing used it.
 
-- [ ] **9. Split the Specification into One Document per Format**
+- [ ] **9. The Specification, One Document per Format: Rewording After the Split**
   - **Tags**: spec
-  - **Idea**: Break [incubation.md](incubation.md) into smaller files, so each format can be read alone: someone who only writes or reads `.httpt-ir` files shouldn't have to read about templating syntax, and the SDK's entry points shouldn't sit among the file formats.
-  - **Context**: Raised 2026-12-25 while reviewing the response IR. The file is organised by topic, so a format is spread around: the pseudo-header of `.httpt-r` lives in the IR chapter (1.4.2), `.httpt-map` has no section of its own, and chapter 2 specifies how a library's functions behave, which is another kind of document than a file format.
+  - **Idea**: The specification was split on 2026-12-26 by moving text only, so each format can be read alone. Now reword inside the smaller files, so each one is complete for its format.
+  - **Context**: [incubation.md](incubation.md) is the entry point and lists where each section is: [incubation-httpt.md](incubation-httpt.md), [incubation-httpt-r.md](incubation-httpt-r.md), [incubation-httpt-ir.md](incubation-httpt-ir.md), [incubation-examples.md](incubation-examples.md) and [incubation-sdk.md](incubation-sdk.md). Sections kept their numbers, so a reference such as "Section 1.4.6" still holds, and the split could be reviewed as a move.
   - **Investigation**:
-    - *A split to start from*, flat and kebab-case:
-      - `incubation.md` stays as the entry point: philosophy, the pipeline, shared definitions, links to the rest.
-      - `incubation-httpt.md`: 1.1.1, 1.1.2 and all of 1.3 (tags, escaping, header and body injection).
-      - `incubation-httpt-r.md`: the pseudo-header (1.4.2), line endings (1.6.2), the final newline, and `.httpt-map` with the source-mapping note (1.6.3).
-      - `incubation-httpt-ir.md`: 1.4.1 and 1.4.3 to 1.4.7, with the notes on the scheme (1.6.1) and the version (1.6.5).
-      - `incubation-examples.md`: 1.5, since every example crosses all the formats.
-      - `incubation-sdk.md`: chapter 2 and the error dictionary.
-    - *Move only, no rewording*: the pull request that splits should only move text, so it can be reviewed as a move. Rewording comes after, in the smaller files.
-    - [ ] *Section numbers*: [tolooks.md](tolooks.md), [readme.md](readme.md), the fixtures' readme and [incubation-js.md](incubation-js.md) cite numbers like 1.4.6. Either each file numbers itself and the citations are updated, or numbers are dropped and citations link to headings.
-    - [ ] *The pseudo-header spans three formats*: written in `.httpt`, carried by `.httpt-r`, consumed on the way to the IR. Define it once, in the `.httpt-r` file, and link to it from the other two.
-    - [ ] Whether [httpt-ir.schema.json](httpt-ir.schema.json) and `StreamDefinition` (shared by the IR and the data context) belong with the IR file or with the shared definitions.
+    - [ ] *`.httpt-r` is thin*: its file has the pseudo-header, line endings and the map note, but the parser's rules for the text (the boundary, the final newline, the Request-Line and Status-Line, the optional version) are still in section 1.2 of the entry document and in 1.4.7 and 1.6.5 of the IR document. Gather them.
+    - [ ] *`.httpt-map` has no section of its own*: its rules are in the Source Mapping bullet of section 1.2 and in the fixtures' readme.
+    - [ ] *Section numbers*: they no longer run in order within a file (the IR document goes 1.4.1, 1.4.3, ... 1.6.1, 1.6.5). Renumber per file and update the citations, or drop numbers and link to headings.
+    - [ ] *Stale references inside the text*: "Section II" and "Section VII" (in 1.6.3 and 1.2) are from an older numbering.
+    - [ ] *`StreamDefinition`* (1.4.3 to 1.4.5) is shared by the IR and the data context but lives in the IR document; the template document points to it.
+    - [ ] The heading "1.6 Design Decisions & Trade-offs" is repeated in three files, over the notes each one took.
 
 - [ ] **10. An Archive Layer on Top of the IR, and Access for Agents**
   - **Tags**: recording, ir
