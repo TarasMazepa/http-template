@@ -108,7 +108,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Context**: Found 2026-12-24 while writing the state of the project into [readme.md](readme.md). An agent implementing test-first would hit each of these.
   - **Investigation**:
     - [ ] *`hydrate`'s return value*: [incubation.md](incubation.md) section 2.5.1 says `{ resolved, map, bodyStream }`; [incubation-js.md](incubation-js.md) says `{ resolvedStream, mapStream, bodyStream }`, and itself names both `ReadableStream` and `AsyncIterable` for the first two (see ToLook 2).
-    - [ ] *`provided` in the IR*: the table in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) says `content` is omitted; fixture `006-post-provided.httpt-ir` and the specification have `"content": 0`.
+    - [ ] *`provided` in the IR*: the table in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) says `content` is omitted; fixture `006-post-provided.httpt-ir` and the specification have `"content": 0`. The schema (ToLook 6) allows both; the table still needs correcting.
     - [x] *Number of test dimensions*: the e2e readme said six and the matrix seven; both now list eight, with responses.
     - [ ] *Maps that are off*: the hand-written `.httpt-map` files of `001-simple-get` and `002-post-json` don't match their templates (in `001` the first tag starts at character 21, the map says 20; the second is 20 characters long, the map says 19). Found 2026-12-25 by computing maps for the new fixtures; `003` and `004` agree with the computation. `011-identity-template` has an empty map though its template has three tags. Nothing checks maps yet, since `hydrate` is a stub; **ToLook 7** is a check that doesn't need it.
     - [ ] *The newline that ends a body*: every fixture's `.httpt-r` ends its body with a newline that the IR's `content` leaves out. The specification doesn't say that a final newline is dropped, and a body that really ends with one can't be written.
@@ -117,7 +117,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *[pipeline-state-space.md](pipeline-state-space.md)* has vectors for the hydrate stage only; parse and dispatch are missing.
 
 
-- [ ] **6. A JSON Schema for `.httpt-ir`**
+- [ ] **6. A JSON Schema for `.httpt-ir`: What Is Left**
   - **Tags**: spec, ir
   - **Idea**: Publish the IR's shape as a JSON Schema file in this repository, so any tool in any language can check an `.httpt-ir` file, and CI checks every fixture against it.
   - **Context**: Raised 2026-12-24 with ToLook 4. The IR's shape exists only as prose in [incubation.md](incubation.md) section 1.4.6 and as a JSDoc typedef in [js/packages/core/src/types.js](js/packages/core/src/types.js); [test-fixtures/verify.js](test-fixtures/verify.js) checks that fixture files exist and parse, not their shape. A recorder writing IR files in another project has nothing to check them against.
@@ -125,9 +125,12 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - *Why JSON Schema and not TypeScript types*: the goal is implementations in every language, and JSON Schema has validators in all of them and is understood by editors (a `$schema` line gives completion and errors while typing). TypeScript types check only TypeScript code at compile time, not a file on disk. Types can be generated from the schema, so the schema is the one source.
     - *What it can express*: required fields, `status` as an integer, the allowed `body.type` values, `content` matching `type` (a string for `text` and `base64`, an object or array for `json`, an integer for `provided`), exactly one of `method` and `status`, `headers` as an array of `name` and `value`, and unknown fields allowed (ToLook 4: a reader ignores them), so the schema can't catch a misspelt field name such as `staus`. Catching that is possible (a stricter copy of the schema that refuses unknown fields) and left to those who need it.
     - *What it can't*: rules across files (that a `provided` body's bytes exist), and that a body matches its `Content-Type`. Those stay prose, or a small checker beside the schema.
-    - [ ] Write the schema for `1.0` as it is and run the 16 fixtures' IR files through it in CI; this also settles ToLook 5's question of `content` on a `provided` body.
-    - [ ] Extend it with ToLook 4's fields as each is decided.
-    - [ ] Decide the draft (2020-12 is current) and the file's name and public URL (its `$id`).
+    - [x] The schema for `1.0`: [httpt-ir.schema.json](httpt-ir.schema.json) (2026-12-25), draft 2020-12, at the repository's root. [js/packages/test-utils/test/schema.test.js](js/packages/test-utils/test/schema.test.js) runs every fixture IR through it with `ajv`, and checks that it refuses 23 malformed shapes and accepts unknown fields.
+      - *Choices made while writing it*, each open to change: `schema-version` must be `"1.0"`; a request requires `method`, `host` and `uri`; `status` is an integer from 100 to 999; a header requires `name` (not empty) and `value` (may be empty); a `json` body's `content` is an object or an array, not a bare string or number; a `provided` body's `content` is optional and a whole number from 0.
+      - *Its `$id`* is the raw GitHub URL of the file on `main`. It resolves today; a project domain would be a better home if there is one.
+    - [ ] Extend it as ToLook 4's remaining field is decided (the mark for a removed secret).
+    - [ ] A stricter copy that refuses unknown fields, for those who want typos caught; or a documented way to derive one.
+    - [ ] A `json` body that is a bare string, number, `true` or `null`: valid JSON a server can send. The specification says object or array; decide whether the others go to `text`.
     - [ ] Generate the JS typedef or TypeScript types from it, replacing the hand-written `HttptIR`.
     - **Related**: **ToLook 4**, **ToLook 5**.
 

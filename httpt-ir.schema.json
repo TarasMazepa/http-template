@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/TarasMazepa/http-template/main/httpt-ir.schema.json",
+  "title": "HTTP Template Intermediate Representation (.httpt-ir), schema-version 1.0",
+  "description": "One HTTP message, a request or a response, as a program holds it. Fields this schema does not name are allowed: a reader ignores them.",
+  "type": "object",
+  "required": ["schema-version", "headers"],
+  "properties": {
+    "schema-version": {
+      "description": "The version of the IR structure.",
+      "const": "1.0"
+    },
+    "method": {
+      "description": "A request only: the HTTP method, e.g. GET.",
+      "type": "string",
+      "minLength": 1
+    },
+    "host": {
+      "description": "A request only: the target host or authority, e.g. api.example.com.",
+      "type": "string"
+    },
+    "uri": {
+      "description": "A request only: the target path and query string, e.g. /api/v1/search?q=term.",
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "description": "A response only: the status code, e.g. 200.",
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 999
+    },
+    "headers": {
+      "description": "The headers in order. An array, so headers with the same name are all kept.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/header" }
+    },
+    "body": { "$ref": "#/$defs/body" }
+  },
+  "oneOf": [
+    {
+      "title": "A request",
+      "required": ["method", "host", "uri"],
+      "properties": { "status": false }
+    },
+    {
+      "title": "A response",
+      "required": ["status"],
+      "properties": { "method": false, "host": false, "uri": false }
+    }
+  ],
+  "$defs": {
+    "header": {
+      "type": "object",
+      "required": ["name", "value"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "value": { "type": "string" }
+      }
+    },
+    "body": {
+      "description": "The payload. Omitted when the message has no body.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["text", "base64", "json", "provided"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "text" } } },
+          "then": {
+            "required": ["content"],
+            "properties": {
+              "content": { "description": "The body as a UTF-8 string.", "type": "string" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "base64" } } },
+          "then": {
+            "required": ["content"],
+            "properties": {
+              "content": {
+                "description": "The body's bytes, Base64-encoded.",
+                "type": "string",
+                "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+                "contentEncoding": "base64"
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "json" } } },
+          "then": {
+            "required": ["content"],
+            "properties": {
+              "content": { "description": "The body as a parsed JSON object or array.", "type": ["object", "array"] }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "provided" } } },
+          "then": {
+            "properties": {
+              "content": {
+                "description": "The index of the stream that holds the body's bytes. 0 when omitted.",
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

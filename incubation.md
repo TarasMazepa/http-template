@@ -254,6 +254,8 @@ The following rules dictate how streams are handled during execution:
 
 The JSON object represents the fully resolved message, stripped of all internal parsing artifacts. It has exactly one of `method` (a request) and `status` (a response); *see Section 1.4.7*.
 
+The same shape is published as a machine-readable JSON Schema (draft 2020-12) in [httpt-ir.schema.json](httpt-ir.schema.json), which a validator in any language can check an IR file against. It checks one IR by itself: which fields are required, their types, that `content` fits the body's `type`, and that the IR is a request or a response and not both. It allows fields it does not name *(see Unknown fields below)*. Where the schema and this section disagree, this section is right and the schema has a bug.
+
 * **`schema-version`**: The version of the IR structure (currently `"1.0"`).
 * *A request only:*
   * **`host`**: The extracted target host/authority for the request (e.g., `"api.example.internal"`). Note: The Parse Stage should extract the `Host` header (or `:authority` pseudo-header) to populate this root field.
