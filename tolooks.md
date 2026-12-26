@@ -50,17 +50,17 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Context**: Raised 2026-12-24. The first user is a neighbouring private project, which wants to keep every HTTP exchange its scripts make, so agents can later analyse how endpoints behave from the raw data. Its own ToLook lists the demands below; it prefers the IR to HAR (one big file per session) and WARC (many records packed in a file, unreadable without a library, no way to mark a secret). It needs the format only: a recorder writes IR files from what `fetch` gives it, so the stubbed `hydrate` and `parse` don't block this. The work here is specification text in [incubation.md](incubation.md) and fixtures.
   - **Investigation**:
     - *Demands from the recorder*:
-      1. *Responses*: a root `type` (`request` | `response`, as section 3.1 plans), with `status` and `reason` for the status line.
+      1. *Responses*: a root `type` (`request` | `response`, as section 7.1 plans), with `status` and `reason` for the status line.
       2. *A body in a file*: an optional `file` on `body`, next to `content`. `content` alone is inline, as now; `file` alone means the bytes are only in that file; both mean the same bytes twice. Not a new meaning for `provided`, which stays the run-time stream index.
       3. *File names*: `file` is relative to the IR file's folder and stays inside it. Default name `<name>.body.<ext>` (`<name>.body-<index>.<ext>` for several), the extension from the content type, so tools recognise the file.
       4. *Which bytes a file holds*: before or after `Content-Encoding` is undone. The IR must say, so a hash of the file means one thing.
-      5. *The scheme*: an optional `scheme`. Section 1.6.1 keeps it out of band for templates; a recorded exchange has to carry it.
+      5. *The scheme*: an optional `scheme`. Section 4.7 keeps it out of band for templates; a recorded exchange has to carry it.
       6. *A recorder's own fields*: a place readers ignore, e.g. `extensions: { ... }`, for time, sizes and hashes.
       7. *Secrets*: a way to mark a header or value as removed, so nothing secret is stored and a replay knows what to fill in.
     - *What a response IR is for* (2026-12-24): recording is the need that reopened this, not the only use, and the specification presents the response IR by all of them, so it doesn't read as an archive format.
       - *Templating a server's responses*: a server or a mock hydrates a response template (a status line, headers, a body, with `{{ }}` tags), parses it into a response IR, and an adapter for its framework sends it. The mirror of what the request side does for a client.
       - *Preserving responses*: the ones a client received and the ones a server sent, in the same form.
-      - *Asserting*: a test compares the response it got with an expected response IR (section 3.1).
+      - *Asserting*: a test compares the response it got with an expected response IR (section 7.1).
       - *Replaying*: a mock serves recorded response IRs, so tests run on real answers. This joins the first two uses.
       - *Adapters this needs* (a leaning; not needed for recording itself, except the last):
         - *Answering with an IR*: the response counterpart of `dispatch`. Where a handler returns a response object (the web-standard `Response` in Bun, Deno and workers; `shelf` in Dart), it is a plain conversion from an IR and its body stream to that object, as `dispatchFetch` builds a request. Where a handler writes to a response it was given (Node's `http`, `dart:io`), it sets the status and headers and pipes the body.
@@ -75,7 +75,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *A phrase on a status line is accepted and dropped*: a response's status line is `HTTP/1.1 200`, and `HTTP/1.1 200 OK` parses to the same IR, since people write the phrase out of habit.
       - *A `json` body is the parsed value, not the bytes*: whitespace, the precision of large numbers and duplicate keys don't survive, which is what `json` means. No way to carry the original bytes inside it is added: a writer that needs them exactly uses `text` (the same characters, as a string) or `base64`, or keeps the bytes outside the IR as a `provided` body. A recorder that hashes a body hashes the bytes it received, before parsing. The specification says this in a sentence and leaves the choice to the writer.
       - *No field of our own for a writer's data* (demand 6): the specification defines no `extensions`, `meta` or `annotations`. A name there carries weight for good, each candidate either sounds official or is vague, and nothing needs it yet. A writer that wants more data in an IR adds fields of its own, which the specification neither supports nor forbids. The one rule it states: a reader ignores fields it doesn't know and doesn't fail on them. The specification may add fields later, so a writer's field can collide with one; a writer avoids that with a name of its own (its project's name as a prefix).
-      - *The scheme stays out of band* (demand 5), as section 1.6.1 has it. A recorder keeps what belongs to the exchange in a file of its own, outside this specification: the time and duration, the scheme, port and final URL, who asked (script, run, attempt), the size and hash of each body, and a failure with no response at all (timeout, DNS error, reset), which has no response file to live in.
+      - *The scheme stays out of band* (demand 5), as section 4.7 has it. A recorder keeps what belongs to the exchange in a file of its own, outside this specification: the time and duration, the scheme, port and final URL, who asked (script, run, attempt), the size and hash of each body, and a failure with no response at all (timeout, DNS error, reset), which has no response file to live in.
       - *File names don't say which side it is*: `request.httpt-ir` and `response.httpt-ir` in a folder per exchange is a good convention, not a rule. An IR is also piped, renamed and held in memory, and must still say what it is.
       - *A body in a file is the recorder's own field, not the specification's* (demands 2, 3 and 4; decided 2026-12-25, replacing a `body.file` that was specified for a day): a recorded binary body is an ordinary `provided` body, `{ "provided": 0 }`, which already means "the bytes come from somewhere else". Where they are is the recorder's business, so it names the file in a field of its own, prefixed, beside `provided`, and readers here ignore it.
         - *Why not in the specification*: only a program that keeps IR files on disk needs the path; the pipeline never does, since the caller hands `dispatch*` the stream. To get a `file` out of `parse` it took a `:httpt-body-file` pseudo-header and a `data.body.file`, and `StreamDefinition` gained a field that meant nothing in a data context. That was machinery for a field nothing in the pipeline reads.
@@ -94,11 +94,11 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *Pairing*: nothing in an IR links a response to its request. The recorder's exchange file or its folder does.
       - *Redirects and retries*: one logical call can be several exchanges (`redirect: "manual"` shows each hop), each a request and a response of its own.
     - *Order of work*:
-      - [x] Responses: [incubation.md](incubation.md) sections 1.4.7 and 3.1 and example 1.5.5; fixtures `021` (JSON), `023` (bodyless), `024` (binary inline).
-      - [x] A reader ignores fields it doesn't know: [incubation.md](incubation.md) section 1.4.6, *Unknown fields*.
-      - [x] The two statements: section 1.4.1 (the message as the program holds it, with no direction) and the `json` type in 1.4.6 (the parsed value).
+      - [x] Responses: [incubation.md](incubation.md) sections 4.6 and 7.1 and example 5.5; fixtures `021` (JSON), `023` (bodyless), `024` (binary inline).
+      - [x] A reader ignores fields it doesn't know: [incubation.md](incubation.md) section 4.5, *Unknown fields*.
+      - [x] The two statements: section 4.1 (the message as the program holds it, with no direction) and the `json` type in 1.4.6 (the parsed value).
       - [x] A status line with a phrase: fixtures `022` (`404 Not Found`) and `024` (`200 OK`).
-      - [x] Bodies in files left to the recorder: one paragraph at the end of section 1.4.6. Fixtures `025` (a response with a `provided` zip) and `026` (a binary `provided` request body, sent through `fetch` and `curl` in the tests) use the stream-file convention.
+      - [x] Bodies in files left to the recorder: one paragraph at the end of section 4.5. Fixtures `025` (a response with a `provided` zip) and `026` (a binary `provided` request body, sent through `fetch` and `curl` in the tests) use the stream-file convention.
       - [x] The mark for a removed secret: left to the recorder, nothing to write.
       - [x] `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) is a request or a response; `dispatchFetch` and `dispatchCurl` refuse a response IR.
       - [ ] Capturing: a function from a client's request and response objects to IRs. The first code a recorder needs.
@@ -110,20 +110,20 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Context**: Found 2026-12-24 while writing the state of the project into [readme.md](readme.md). An agent implementing test-first would hit each of these.
   - **Investigation**:
     - *Fixed 2026-12-25*, each open to change:
-      - *`hydrate`'s return value*: section 2.5.1's `{ resolved, map, bodyStream }` is now said to be language-neutral, with the JavaScript names `{ resolvedStream, mapStream, bodyStream }` pointed to. [incubation-js.md](incubation-js.md) named two types for the first two; it now says `AsyncIterable` throughout, which is what its own reasoning section argues for.
+      - *`hydrate`'s return value*: section 6.5.1's `{ resolved, map, bodyStream }` is now said to be language-neutral, with the JavaScript names `{ resolvedStream, mapStream, bodyStream }` pointed to. [incubation-js.md](incubation-js.md) named two types for the first two; it now says `AsyncIterable` throughout, which is what its own reasoning section argues for.
       - *Maps that were off*: `001-simple-get` and `002-post-json` were off by a character or two, and `011-identity-template` had an empty map for three tags. Recomputed from the files; **ToLook 7**'s check now guards them.
       - *`014-body-junk.httpt-r`* had a `:httpt-body-type: text` line its template doesn't write and hydration doesn't add. Removed.
       - *The newline that ends a body*: section 1.2 now says the file's last newline ends the file, not the body, and the parser drops exactly one; a body that ends with a newline is written with an empty line after it. This is what every fixture already did, and [test-fixtures/verify.js](test-fixtures/verify.js) now checks it. Confirmed by the owner 2026-12-25.
       - *Executor names*: `executeTarget` is gone; the facade calls one of the `dispatch*` adapters.
-      - *"Flat text streams"* (section 1.4.2) now names `.httpt-r` only.
-      - *A pseudo-header in the template and a body in the data* (decided 2026-12-26): a `BodyConflictError`, as for body text, even when both name the same kind, since the kind would have two sources and the pseudo-header would be written twice. Section 1.3.5, Appendix A, fixtures `030` and `031`.
+      - *"Flat text streams"* (section 3.1) now names `.httpt-r` only.
+      - *A pseudo-header in the template and a body in the data* (decided 2026-12-26): a `BodyConflictError`, as for body text, even when both name the same kind, since the kind would have two sources and the pseudo-header would be written twice. Section 2.7, Appendix A, fixtures `030` and `031`.
     - [ ] *A fixture for a body that ends with a newline*, written with an empty line after it, to pin the new rule from both sides.
     - [ ] *[pipeline-state-space.md](pipeline-state-space.md)* has vectors for the hydrate stage only; parse and dispatch are missing.
 
 - [ ] **6. A JSON Schema for `.httpt-ir`: What Is Left**
   - **Tags**: spec, ir
   - **Idea**: Publish the IR's shape as a JSON Schema file in this repository, so any tool in any language can check an `.httpt-ir` file, and CI checks every fixture against it.
-  - **Context**: Raised 2026-12-24 with ToLook 4. The IR's shape exists only as prose in [incubation.md](incubation.md) section 1.4.6 and as a JSDoc typedef in [js/packages/core/src/types.js](js/packages/core/src/types.js); [test-fixtures/verify.js](test-fixtures/verify.js) checks that fixture files exist and parse, not their shape. A recorder writing IR files in another project has nothing to check them against.
+  - **Context**: Raised 2026-12-24 with ToLook 4. The IR's shape exists only as prose in [incubation.md](incubation.md) section 4.5 and as a JSDoc typedef in [js/packages/core/src/types.js](js/packages/core/src/types.js); [test-fixtures/verify.js](test-fixtures/verify.js) checks that fixture files exist and parse, not their shape. A recorder writing IR files in another project has nothing to check them against.
   - **Investigation**:
     - *Why JSON Schema and not TypeScript types*: the goal is implementations in every language, and JSON Schema has validators in all of them and is understood by editors (a `$schema` line gives completion and errors while typing). TypeScript types check only TypeScript code at compile time, not a file on disk. Types can be generated from the schema, so the schema is the one source.
     - *What it can express*: required fields, `status` as an integer, a body with exactly one of `text`, `json`, `base64` and `provided`, each with its one type, exactly one of `method` and `status`, `headers` as an array of `name` and `value`, and unknown fields allowed (ToLook 4: a reader ignores them), so the schema can't catch a misspelt field name such as `staus`. Catching that is possible (a stricter copy of the schema that refuses unknown fields) and left to those who need it.
@@ -137,8 +137,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *`provided`, not `stream`*: what is handed over is sometimes a stream and sometimes a whole buffer or file, and the word says only that it isn't written here. It is also what the person writing a data context sees, and matches `:httpt-body-type: provided`.
       - *Presence, not truthiness*: `{ "json": null }` and `{ "text": "" }` are bodies. `bodyKind` in [js/packages/core/src/body-kind.js](js/packages/core/src/body-kind.js) is the one place the JS code decides.
       - *`json` is any JSON value*, which settles bare strings, numbers and `null`.
-      - *No implicit index*: `provided` always writes its index, so section 1.4.4 lost the implicit default and the ambiguity error.
-      - *The same shape in a data context*: `StreamDefinition` (section 1.4.3) is shared, so `data.body` and stream references in data are written the same way.
+      - *No implicit index*: `provided` always writes its index, so section 4.3 lost the implicit default and the ambiguity error.
+      - *The same shape in a data context*: `StreamDefinition` (section 4.2) is shared, so `data.body` and stream references in data are written the same way.
     - [ ] Generate the JS typedef or TypeScript types from it, replacing the hand-written `HttptIR`.
     - **Related**: **ToLook 4**, **ToLook 5**.
 
@@ -158,46 +158,41 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] A fixture with injected headers and a body in the template: the case where the old maps were silently wrong, since every position in the body shifts. None covers it.
     - [ ] An error inside injected text maps back to the place of injection, though its cause is in the data. Is that enough, or should the entry say where it came from?
     - [ ] Headers and a body injected together make two entries at the same `original-start` (as in `011`). One merged entry would say the same; two was chosen so each injection is one entry.
-    - [ ] Line endings: are the offsets counted before or after `\r\n` is normalised (section 1.6.2)? Every fixture uses `\n`.
+    - [ ] Line endings: are the offsets counted before or after `\r\n` is normalised (section 3.2)? Every fixture uses `\n`.
     - [ ] Units: characters, UTF-16 units or bytes. Every fixture is ASCII before its last tag; one with a non-ASCII value before a tag would settle it. The check counts UTF-16 units, as JavaScript strings do.
 
 - [ ] **8. The HTTP Version Is Optional, Accepted and Dropped: What Is Left**
   - **Tags**: spec, ir
   - **Idea**: The version no longer travels through the pipeline. A `.httpt` or `.httpt-r` may write one, the parser checks its form and drops it, and the IR has no `version`. Two pieces of this are not done.
-  - **Context**: Decided and written 2026-12-25: [incubation.md](incubation.md) section 1.6.5 has the rule and the reasons. Before that the version was a required IR field, copied from the Request-Line in the first draft; only `dispatchCurl` read it (to pick `--http1.1`, `--http2` and so on), `dispatchFetch` could not, and the fixtures planned for it were never written.
+  - **Context**: Decided and written 2026-12-25: [incubation.md](incubation.md) section 4.8 has the rule and the reasons. Before that the version was a required IR field, copied from the Request-Line in the first draft; only `dispatchCurl` read it (to pick `--http1.1`, `--http2` and so on), `dispatchFetch` could not, and the fixtures planned for it were never written.
   - **Investigation**:
     - *Decided*:
       - *Fully optional in both lines*: `GET /path` and `GET /path HTTP/1.1` give the same IR; so do `200`, `HTTP/1.1 200` and `HTTP/2 200 OK`.
       - *Telling the lines apart*: a Status-Line's first token is a version or three digits.
       - *Any well-formed version*: `HTTP/<digit>` or `HTTP/<digit>.<digit>`, so `HTTP/2 200` pasted from a tool parses, though HTTP/2 never writes it on the wire.
       - *A third Request-Line token that is not a version is a syntax error*, not dropped: most often a space left in the URI.
-    - *Done*: sections 1.1.1, 1.2, 1.4.6, 1.4.7, 1.6.4 and 1.6.5; `version` removed from every fixture IR, the identity template, the types, `dispatchCurl` and the echo server; fixtures `017` (`HTTP/2` on a request), `027` (no version on a request), `028` (a Status-Line that is only `201`) and `029` (`HTTP/2 200`).
+    - *Done*: sections 2.1, 1.2, 4.5, 4.6, 2.8 and 4.8; `version` removed from every fixture IR, the identity template, the types, `dispatchCurl` and the echo server; fixtures `017` (`HTTP/2` on a request), `027` (no version on a request), `028` (a Status-Line that is only `201`) and `029` (`HTTP/2 200`).
     - [ ] *A fixture for the syntax error*: `GET /my path`. It needs a name for an error of the Parse Stage; Appendix A names only hydration and static-analysis errors.
     - [ ] *Forcing a version where the client can* (a leaning): an option of the adapter, beside the scheme (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag). `dispatchCurl` lost the ability when it stopped reading `ir.version`; nothing used it.
 
-- [ ] **9. Split the Specification into One Document per Format**
+- [ ] **9. The Specification Grouped by Format: Rewording Left to Do**
   - **Tags**: spec
-  - **Idea**: Break [incubation.md](incubation.md) into smaller files, so each format can be read alone: someone who only writes or reads `.httpt-ir` files shouldn't have to read about templating syntax, and the SDK's entry points shouldn't sit among the file formats.
-  - **Context**: Raised 2026-12-25 while reviewing the response IR. The file is organised by topic, so a format is spread around: the pseudo-header of `.httpt-r` lives in the IR chapter (1.4.2), `.httpt-map` has no section of its own, and chapter 2 specifies how a library's functions behave, which is another kind of document than a file format.
+  - **Idea**: [incubation.md](incubation.md) is now one file grouped by format, with a table of contents: overview, `.httpt`, `.httpt-r` and the map, `.httpt-ir`, examples, the SDK. Paragraphs were moved whole. What is left is rewording, so each chapter is complete for its format.
+  - **Context**: Raised 2026-12-25: the file was arranged by topic, so each format was scattered and hard to read alone. Done 2026-12-26.
+    - *Rejected: one file per format.* It was tried (pull request 127, closed). Sections either kept their old numbers, which then ran across files and out of order within each, or were renumbered per file, which hid how the formats relate. The file is about 750 lines; its order was the problem, not its size.
   - **Investigation**:
-    - *A split to start from*, flat and kebab-case:
-      - `incubation.md` stays as the entry point: philosophy, the pipeline, shared definitions, links to the rest.
-      - `incubation-httpt.md`: 1.1.1, 1.1.2 and all of 1.3 (tags, escaping, header and body injection).
-      - `incubation-httpt-r.md`: the pseudo-header (1.4.2), line endings (1.6.2), the final newline, and `.httpt-map` with the source-mapping note (1.6.3).
-      - `incubation-httpt-ir.md`: 1.4.1 and 1.4.3 to 1.4.7, with the notes on the scheme (1.6.1) and the version (1.6.5).
-      - `incubation-examples.md`: 1.5, since every example crosses all the formats.
-      - `incubation-sdk.md`: chapter 2 and the error dictionary.
-    - *Move only, no rewording*: the pull request that splits should only move text, so it can be reviewed as a move. Rewording comes after, in the smaller files.
-    - [ ] *Section numbers*: [tolooks.md](tolooks.md), [readme.md](readme.md), the fixtures' readme and [incubation-js.md](incubation-js.md) cite numbers like 1.4.6. Either each file numbers itself and the citations are updated, or numbers are dropped and citations link to headings.
-    - [ ] *The pseudo-header spans three formats*: written in `.httpt`, carried by `.httpt-r`, consumed on the way to the IR. Define it once, in the `.httpt-r` file, and link to it from the other two.
-    - [ ] Whether [httpt-ir.schema.json](httpt-ir.schema.json) and `StreamDefinition` (shared by the IR and the data context) belong with the IR file or with the shared definitions.
+    - [ ] *The parser's rules for `.httpt-r` are still in section 1.2* (the boundary, the final newline, telling a Request-Line from a Status-Line) and in 4.6 and 4.8 (the Status-Line, the version). Chapter 3 should hold them, with the overview only naming the stages.
+    - [ ] *`.httpt-map` has no section of its own*: its rules are in the Source Mapping bullet of section 1.2, in 3.3 (which only points back), and in the fixtures' readme.
+    - [ ] *`StreamDefinition`* (4.2 to 4.4) is shared by the IR and the data context but sits in the IR chapter; chapter 2 points to it.
+    - [ ] *Chapter 6 is another kind of document*: it specifies how a library's functions behave, not a file format. It may deserve a file of its own, with [incubation-js.md](incubation-js.md) beside it; that split has no numbering problem, since nothing in chapters 1 to 5 depends on it.
+    - [ ] The design notes (2.8, 3.2, 3.3, 4.7, 4.8) now sit with their formats but still read as notes; fold each into the rule it explains, or keep them as the "why" at the end of each chapter.
 
 - [ ] **10. An Archive Layer on Top of the IR, and Access for Agents**
   - **Tags**: recording, ir
   - **Idea**: The IR is in use as an archival format: a recorder keeps every request and response as `.httpt-ir` files. Keep the IR itself the description of one message, and let what an archive needs beyond that grow as a layer on top: first as one recorder's conventions, later perhaps as a document of its own and a server that gives agents access to a large set of exchanges (MCP is the obvious candidate).
   - **Context**: Raised 2026-12-26. Several questions in **ToLook 4** were answered "left to the recorder" one at a time (a body's file, the mark for a removed secret, the scheme, time and pairing). This item names what they have in common, so it isn't read as "http-template is not for archives".
   - **Investigation**:
-    - *The line today*: the specification describes one message. Fields a recorder adds are allowed and ignored by other readers (section 1.4.6, *Unknown fields*).
+    - *The line today*: the specification describes one message. Fields a recorder adds are allowed and ignored by other readers (section 4.5, *Unknown fields*).
     - *What an archive needs that one message doesn't have*: which response answers which request; time and duration; the scheme, port and final URL; a failure with no response; what was removed as secret, in a header, a query or a body; where a large or binary body's bytes are; the same body stored once though seen many times.
     - *A parsed view beside the exact text* (`text` with `json` next to it, raised 2026-12-26): useful only to someone reading a stored message, so it belongs to this layer, not to the IR. The specification keeps exactly one key in a body. A recorder stores `text`, which is exact and one `jq '.body.text | fromjson'` away from the parsed form, and may add the parsed view in a field of its own.
     - *When to write it down*: after the first recorder has been used for a while. Its field names and folder layout are then the draft, with real use behind them.
