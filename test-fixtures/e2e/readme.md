@@ -24,12 +24,12 @@ Tests the interaction between the `:httpt-body-type` pseudo-header and the actua
 
 | Situation | `:httpt-body-type:` | Content | Expected IR Result |
 | --- | --- | --- | --- |
-| **Default** | (Missing) | String | `type: "text"` |
-| **Explicit Text** | `text` | String | `type: "text"` |
-| **JSON Object** | `json` | `{"a":1}` | `type: "json"`, content is native object |
-| **Base64 Binary** | `base64` | `SGVsbG8=` | `type: "base64"` |
-| **Out-of-band** | `provided` | (Empty) | `type: "provided"`, `content` omitted |
-| **Conflict/Shadow** | `provided` | "Shadow" | `type: "provided"`, content is ignored |
+| **Default** | (Missing) | String | `body.text` |
+| **Explicit Text** | `text` | String | `body.text` |
+| **JSON Object** | `json` | `{"a":1}` | `body.json` is a native object |
+| **Base64 Binary** | `base64` | `SGVsbG8=` | `body.base64` |
+| **Out-of-band** | `provided` | (Empty) | `body.provided` is the stream index, `0` |
+| **Conflict/Shadow** | `provided` | "Shadow" | `body.provided` is `0`; the text is ignored |
 
 ### 2. The Boundary Dimension
 
@@ -49,7 +49,7 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 
 ### 4. JSON Content Nuances
 
-* **Native Object:** Verify the IR `content` holds a real JSON object/array, not a string.
+* **Native Object:** Verify the IR `body.json` holds a real JSON object/array, not a string.
 * **Malformed JSON:** Verify the parser handles invalid JSON gracefully (e.g., fallback to `text` or explicit error).
 
 ### 5. Source Mapping (Index Shift Map)
@@ -86,7 +86,7 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 A complete test case consists of these files (the stream file only when the case has one):
 * `*.httpt` : Source template.
 * `*.data.json` : Pure configuration variables (strictly no stream references).
-* `[exact-referencing-filename]-provided-stream-[index]` : Stream file containing raw binary or text data, strictly with NO file extensions. The integer `[index]` in the filename directly correlates to the integer `content` index in the `StreamDefinition`. For example, if a stream is referenced in `006-post-provided.httpt-ir`, the stream file MUST be named `006-post-provided.httpt-ir-provided-stream-0`. If it is referenced in `004.data.json`, it MUST be named `004.data.json-provided-stream-0`.
+* `[exact-referencing-filename]-provided-stream-[index]` : Stream file containing raw binary or text data, strictly with NO file extensions. The integer `[index]` in the filename directly correlates to the integer `provided` index in the `StreamDefinition`. For example, if a stream is referenced in `006-post-provided.httpt-ir`, the stream file MUST be named `006-post-provided.httpt-ir-provided-stream-0`. If it is referenced in `004.data.json`, it MUST be named `004.data.json-provided-stream-0`.
 * `*.httpt-r` : The hydrated request (resolved).
 * `*.httpt-ir` : Expected Intermediate Representation (IR).
 * `*.httpt-map` : Index Shift Map.

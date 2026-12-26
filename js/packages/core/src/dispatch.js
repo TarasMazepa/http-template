@@ -1,3 +1,5 @@
+const { bodyKind } = require('./body-kind');
+
 /**
  * @typedef {import('./types').HttptIR} HttptIR
  */
@@ -21,15 +23,15 @@ async function dispatchFetch(ir, scheme, bodyStream = null) {
 
   if (ir.body && !['GET', 'HEAD'].includes(ir.method)) {
     let requestBody;
-    switch (ir.body.type) {
-      case 'text': requestBody = ir.body.content; break;
-      case 'json': requestBody = JSON.stringify(ir.body.content); break;
-      case 'base64': requestBody = Buffer.from(ir.body.content, 'base64'); break;
+const kind = bodyKind(ir.body);
+    switch (kind) {
+      case 'text': requestBody = ir.body.text; break;
+      case 'json': requestBody = JSON.stringify(ir.body.json); break;
+      case 'base64': requestBody = Buffer.from(ir.body.base64, 'base64'); break;
       case 'provided': requestBody = bodyStream; break;
-      default: throw new Error(`Unsupported httpt-ir body type: ${ir.body.type}`);
     }
     requestInit.body = requestBody;
-    if (ir.body.type === 'provided') {
+    if (kind === 'provided') {
       requestInit.duplex = 'half'; // Required for Node.js fetch streams
     }
   } else if (bodyStream) {

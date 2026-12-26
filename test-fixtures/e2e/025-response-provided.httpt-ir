@@ -6,7 +6,6 @@
     { "name": "Content-Disposition", "value": "attachment; filename=\"export.zip\"" }
   ],
   "body": {
-    "type": "provided",
-    "content": 0
+    "provided": 0
   }
 }

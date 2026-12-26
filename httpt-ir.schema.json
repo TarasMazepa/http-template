@@ -4,7 +4,10 @@
   "title": "HTTP Template Intermediate Representation (.httpt-ir), schema-version 1.0",
   "description": "One HTTP message, a request or a response, as a program holds it. Fields this schema does not name are allowed: a reader ignores them.",
   "type": "object",
-  "required": ["schema-version", "headers"],
+  "required": [
+    "schema-version",
+    "headers"
+  ],
   "properties": {
     "schema-version": {
       "description": "The version of the IR structure.",
@@ -33,82 +36,98 @@
     "headers": {
       "description": "The headers in order. An array, so headers with the same name are all kept.",
       "type": "array",
-      "items": { "$ref": "#/$defs/header" }
+      "items": {
+        "$ref": "#/$defs/header"
+      }
     },
-    "body": { "$ref": "#/$defs/body" }
+    "body": {
+      "$ref": "#/$defs/body"
+    }
   },
   "oneOf": [
     {
       "title": "A request",
-      "required": ["method", "host", "uri"],
-      "properties": { "status": false }
+      "required": [
+        "method",
+        "host",
+        "uri"
+      ],
+      "properties": {
+        "status": false
+      }
     },
     {
       "title": "A response",
-      "required": ["status"],
-      "properties": { "method": false, "host": false, "uri": false }
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "method": false,
+        "host": false,
+        "uri": false
+      }
     }
   ],
   "$defs": {
     "header": {
       "type": "object",
-      "required": ["name", "value"],
+      "required": [
+        "name",
+        "value"
+      ],
       "properties": {
-        "name": { "type": "string", "minLength": 1 },
-        "value": { "type": "string" }
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string"
+        }
       }
     },
     "body": {
-      "description": "The payload. Omitted when the message has no body.",
+      "description": "The payload. Omitted when the message has no body. It has exactly one of text, json, base64 and provided; the key that is present says what kind of body it is.",
       "type": "object",
-      "required": ["type"],
       "properties": {
-        "type": { "enum": ["text", "base64", "json", "provided"] }
+        "text": {
+          "description": "The body as a UTF-8 string.",
+          "type": "string"
+        },
+        "json": {
+          "description": "The body as a parsed JSON value. Any value, null included."
+        },
+        "base64": {
+          "description": "The body's bytes, Base64-encoded.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$",
+          "contentEncoding": "base64"
+        },
+        "provided": {
+          "description": "The body's bytes are not in this file. The index of the stream, buffer or file that holds them, handed over separately.",
+          "type": "integer",
+          "minimum": 0
+        }
       },
-      "allOf": [
+      "oneOf": [
         {
-          "if": { "properties": { "type": { "const": "text" } } },
-          "then": {
-            "required": ["content"],
-            "properties": {
-              "content": { "description": "The body as a UTF-8 string.", "type": "string" }
-            }
-          }
+          "required": [
+            "text"
+          ]
         },
         {
-          "if": { "properties": { "type": { "const": "base64" } } },
-          "then": {
-            "required": ["content"],
-            "properties": {
-              "content": {
-                "description": "The body's bytes, Base64-encoded.",
-                "type": "string",
-                "pattern": "^[A-Za-z0-9+/]*={0,2}$",
-                "contentEncoding": "base64"
-              }
-            }
-          }
+          "required": [
+            "json"
+          ]
         },
         {
-          "if": { "properties": { "type": { "const": "json" } } },
-          "then": {
-            "required": ["content"],
-            "properties": {
-              "content": { "description": "The body as a parsed JSON object or array.", "type": ["object", "array"] }
-            }
-          }
+          "required": [
+            "base64"
+          ]
         },
         {
-          "if": { "properties": { "type": { "const": "provided" } } },
-          "then": {
-            "properties": {
-              "content": {
-                "description": "The index of the stream that holds the body's bytes. 0 when omitted.",
-                "type": "integer",
-                "minimum": 0
-              }
-            }
-          }
+          "required": [
+            "provided"
+          ]
         }
       ]
     }

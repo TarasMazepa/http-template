@@ -5,7 +5,6 @@
   "uri": "/api/junk",
   "headers": [],
   "body": {
-    "type": "text",
-    "content": "This body has a\ndouble-newline right here:\n\nand it should be preserved as part of the body."
+    "text": "This body has a\ndouble-newline right here:\n\nand it should be preserved as part of the body."
   }
 }

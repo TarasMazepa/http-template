@@ -196,9 +196,9 @@ X-Custom-Tracking: xyz789
 
 ### 1.3.5 Dynamic Body Injection
 
-The `"body"` key is a reserved keyword in the `data` context object. It must strictly adhere to the `StreamDefinition` schema (`{ "type": "...", "content": "..." }`).
+The `"body"` key is a reserved keyword in the `data` context object. It must strictly adhere to the `StreamDefinition` schema *(see Section 1.4.3)*, e.g. `{ "json": { "id": 1 } }` or `{ "provided": 0 }`.
 
-* **Dynamic Body Injection Mechanism** / Injects / the pseudo-header `:httpt-body-type: ${data.body.type}` into the HTTP Head (using the same lookahead buffer mechanism as dynamic headers) if `data.body` is present, and then appends the body content after the double-newline boundary.
+* **Dynamic Body Injection Mechanism** / Injects / the pseudo-header `:httpt-body-type:` with the key that `data.body` has (`text`, `json`, `base64` or `provided`) into the HTTP Head (using the same lookahead buffer mechanism as dynamic headers) if `data.body` is present, and then appends the body content after the double-newline boundary.
 * **Strict Conflict Prevention:** If `data.body` is provided, the source `.httpt` template MUST NOT contain its own body.
 * **Implementation Note (O(1) Collision Detection):** To maintain the single-pass memory footprint, the state machine should transition to a 'Body' state after the double-newline. If it reads any non-whitespace character from the source template while in this state AND `data.body` is defined, it must immediately throw a `BodyConflictError` (see Appendix A).
 
@@ -224,23 +224,26 @@ Because the hydrated `.httpt-r` and `.httpt-ir` files are flat text streams, the
 * `:httpt-body-type: provided`: Signals that the body content is handled as an in-memory reference (e.g., stream, Blob, or Buffer). This avoids serialization and disk I/O for large payloads or live streams. The body is omitted from the intermediate file contents.
 * `:httpt-body-type: base64`: Signals that the binary data is embedded directly in the intermediate text files as a Base64-encoded string. This ensures the data persists in a text-based format where streaming is not feasible.
 * `:httpt-body-type: text` (Default): Signals that the body is a standard UTF-8 string. This is the default if no pseudo-header is present.
-- `:httpt-body-type: json`: Signals that the body is a JSON string. The Parse Stage **must** buffer this content and parse it into a native JSON object or array for the IR `content` field. (Note: This is an exception to the O(1) body handoff rule, as the parser must read the full body to perform validation and conversion).
+- `:httpt-body-type: json`: Signals that the body is a JSON string. The Parse Stage **must** buffer this content and parse it into a native JSON value for the IR `body.json` field. (Note: This is an exception to the O(1) body handoff rule, as the parser must read the full body to perform validation and conversion).
 
-**Implementation Note:** The parser consumes this pseudo-header to set the IR `body.type` and **MUST strictly remove it** from the final header set. It is an internal artifact and is never part of the executed HTTP message. It is recognized case-insensitively.
+**Implementation Note:** The parser consumes this pseudo-header to decide which key the IR `body` has and **MUST strictly remove it** from the final header set. It is an internal artifact and is never part of the executed HTTP message. It is recognized case-insensitively.
 
 ### 1.4.3 The StreamDefinition Schema
 
-The `StreamDefinition` schema is a unified data contract applied to both the `data.json` context and the Intermediate Representation (the `body` field). It mandates that all binary/payload references consist of:
+The `StreamDefinition` schema is a unified data contract applied to both the `data.json` context and the Intermediate Representation (the `body` field). A `StreamDefinition` is an object with **exactly one** of four keys. The key that is present says what kind of value it is, and each key has one type:
 
-* `type`: Indicates how the execution client should handle the content (`text` | `base64` | `json` | `provided`).
-* `content`: The actual payload data or a reference to it. For `provided` types, `content` explicitly acts as the integer index pointing directly to the native memory object residing at that index in the `streams` array.
+* `text`: The value as a UTF-8 string. `{ "text": "hello" }`
+* `json`: The value as a JSON value of any kind. `{ "json": { "id": 1 } }`
+* `base64`: The value's bytes, Base64-encoded, as a string. `{ "base64": "SGVsbG8=" }`
+* `provided`: The value is not written here: it is handed over separately, as a stream, a buffer, a Blob or a file. The integer is its index in the `streams` array. `{ "provided": 0 }`
+
+**Presence decides, not the value.** An implementation MUST test whether the key exists, not whether its value is truthy: `{ "json": null }`, `{ "json": 0 }`, `{ "json": false }` and `{ "text": "" }` are all valid. An object with none of the four keys, or with more than one, is invalid.
 
 ### 1.4.4 Stream Reference Validation
 
 When referencing streams within the context, the following validation rules apply:
 
-* **Implicit Default:** If `content` is omitted for a `provided` stream, it defaults to index `0`.
-* **Ambiguity Error:** If >1 `provided` stream is referenced in the context, all references MUST explicitly provide a `content` index. Implicit defaults are disallowed.
+* **Explicit Index:** A `provided` reference always writes its index (`{ "provided": 0 }`); there is no implicit default.
 * **Uniqueness Error:** Every stream reference index MUST be unique. Duplicate indices throw a validation error.
 
 ### 1.4.5 Stream Orchestration
@@ -254,7 +257,7 @@ The following rules dictate how streams are handled during execution:
 
 The JSON object represents the fully resolved message, stripped of all internal parsing artifacts. It has exactly one of `method` (a request) and `status` (a response); *see Section 1.4.7*.
 
-The same shape is published as a machine-readable JSON Schema (draft 2020-12) in [httpt-ir.schema.json](httpt-ir.schema.json), which a validator in any language can check an IR file against. It checks one IR by itself: which fields are required, their types, that `content` fits the body's `type`, and that the IR is a request or a response and not both. It allows fields it does not name *(see Unknown fields below)*. Where the schema and this section disagree, this section is right and the schema has a bug.
+The same shape is published as a machine-readable JSON Schema (draft 2020-12) in [httpt-ir.schema.json](httpt-ir.schema.json), which a validator in any language can check an IR file against. It checks one IR by itself: which fields are required, their types, that a body has exactly one of its four keys, and that the IR is a request or a response and not both. It allows fields it does not name *(see Unknown fields below)*. Where the schema and this section disagree, this section is right and the schema has a bug.
 
 * **`schema-version`**: The version of the IR structure (currently `"1.0"`).
 * *A request only:*
@@ -264,13 +267,11 @@ The same shape is published as a machine-readable JSON Schema (draft 2020-12) in
 * *A response only:*
   * **`status`**: The status code, as an integer (e.g., `200`, `404`).
 * **`headers`**: An array of key-value objects. An array is used instead of a standard JSON dictionary to safely preserve multiple headers with the exact same name without data loss.
-* `body` *(Optional)*: An object defining the payload structure using the `StreamDefinition` schema.
-  * `type`: Indicates how the execution client should handle the content. Strict allowed values:
-    * `"text"`: A standard UTF-8 string payload (used for URL-encoded forms, XML, HTML, or raw strings). The executor sends it exactly as-is.
-    * `"base64"`: A Base64 encoded string. The executor must decode this into a raw byte array before sending over the wire.
-    * `"json"`: A JSON object or array. The executor natively stringifies this object (e.g., JSON.stringify()) before sending, avoiding the need for double-escaped strings in the IR. The IR holds the parsed value, not the original bytes: whitespace, the precision of large numbers and duplicate keys do not survive. A writer that needs a body byte for byte uses `"text"` or `"base64"`, or keeps the bytes outside the IR as a `"provided"` body.
-    * `"provided"`: Indicates the payload is provided out-of-band at runtime (e.g., passing a file stream, Blob, or Buffer directly to the execution function).
-  * `content`: The actual payload data (String for `text`/`base64`, Object/Array for `json`). When the type is `"provided"`, this explicitly links to a stream index (Integer).
+* `body` *(Optional)*: The payload, as a `StreamDefinition` *(see Section 1.4.3)*: an object with exactly one of these keys.
+  * `text`: A standard UTF-8 string payload (used for URL-encoded forms, XML, HTML, or raw strings). The executor sends it exactly as-is.
+  * `base64`: A Base64 encoded string. The executor must decode this into a raw byte array before sending over the wire.
+  * `json`: A JSON value: usually an object or an array, but any JSON value is allowed, `null` included. The executor natively stringifies it (e.g., JSON.stringify()) before sending, avoiding the need for double-escaped strings in the IR. The IR holds the parsed value, not the original bytes: whitespace, the precision of large numbers and duplicate keys do not survive. A writer that needs a body byte for byte uses `text` or `base64`, or keeps the bytes outside the IR as a `provided` body.
+  * `provided`: The payload is provided out-of-band at runtime (e.g., passing a file stream, Blob, or Buffer directly to the execution function). The integer is the index of that stream.
 
 **Unknown fields:** A reader MUST ignore any field it does not know, at the root, inside `body` or inside a header object, and MUST NOT fail because of it. A writer may therefore add fields of its own to an IR; this specification neither supports nor forbids them, and defines no dedicated field for them. Future versions of this specification may add fields, so a writer should give its own fields names unlikely to collide with them (for example, prefixed with its project's name).
 
@@ -338,7 +339,7 @@ Content-Type: application/json
   "metadata-object": { "theme": "dark", "notifications": false },
   "username": "Generic User",
   "bio": "Software Engineer\nLikes \"South Park\"",
-  "avatar-stream": { "type": "provided", "content": 0 }
+  "avatar-stream": { "provided": 0 }
 }
 ```
 
@@ -382,7 +383,7 @@ Content-Type: application/octet-stream
 {
   "folder-name": "user uploads",
   "file-name": "report #1.pdf",
-  "document-stream": { "type": "provided", "content": 0 }
+  "document-stream": { "provided": 0 }
 }
 ```
 
@@ -436,8 +437,7 @@ The Parse Stage will output the following IR JSON:
     { "name": "Content-Type", "value": "application/json" }
   ],
   "body": {
-    "type": "json",
-    "content": {
+    "json": {
       "user preferences": {
         "theme": "dark",
         "notifications": false
@@ -501,8 +501,7 @@ The Parse Stage will output the following IR JSON. The reason phrase is dropped,
     { "name": "Set-Cookie", "value": "seen=1" }
   ],
   "body": {
-    "type": "json",
-    "content": {
+    "json": {
       "error": "no such user",
       "id": 123
     }
@@ -652,7 +651,7 @@ Testing for the HTTP Template ecosystem is managed via a unified End-to-End (E2E
 The SDK's `hydrate` function is highly flexible, accepting the template as either an in-memory string OR a native I/O stream (e.g., `fs.createReadStream`). If a stream is provided, it processes the template character-by-character, allowing for true O(1) memory overhead even for massive templates.
 
 **Polymorphic Data Context:**
-Developers do not need to manually manage the 3-argument signature (`hydrate(template, data, streams = [])`) or construct JSON pointers. The `streams` argument is optional (nullable/defaults to an empty array). The SDK accepts a single data object containing primitives, JSON, and native streams. The SDK automatically extracts these streams, maps them to the internal engine, and replaces them with `{ "type": "provided", "content": index }` pointers under the hood.
+Developers do not need to manually manage the 3-argument signature (`hydrate(template, data, streams = [])`) or construct JSON pointers. The `streams` argument is optional (nullable/defaults to an empty array). The SDK accepts a single data object containing primitives, JSON, and native streams. The SDK automatically extracts these streams, maps them to the internal engine, and replaces them with `{ "provided": index }` pointers under the hood.
 
 ```javascript
 import fs from 'fs';

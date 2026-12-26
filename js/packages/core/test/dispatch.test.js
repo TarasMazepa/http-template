@@ -3,6 +3,7 @@ const { Readable } = require('node:stream');
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert');
 const { dispatchFetch } = require('../src/dispatch.js');
+const { bodyKind } = require('../src/body-kind.js');
 const { createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, isResponseIr } = require('@httpt/test-utils');
 
 describe('E2E fixtures execution against echo server', () => {
@@ -58,5 +59,15 @@ describe('E2E fixtures execution against echo server', () => {
   it('should refuse to dispatch a response IR', async () => {
     const responseIr = { 'schema-version': '1.0', status: 200, version: 'HTTP/1.1', headers: [] };
     await assert.rejects(() => dispatchFetch(responseIr, 'http'), TypeError);
+  });
+
+  it('bodyKind goes by the key that is present, not by its value', () => {
+    assert.strictEqual(bodyKind({ text: '' }), 'text');
+    assert.strictEqual(bodyKind({ json: null }), 'json');
+    assert.strictEqual(bodyKind({ base64: '' }), 'base64');
+    assert.strictEqual(bodyKind({ provided: 0, 'recorder-file': 'x.bin' }), 'provided');
+    assert.throws(() => bodyKind({}), TypeError);
+    assert.throws(() => bodyKind({ type: 'text', content: 'x' }), TypeError);
+    assert.throws(() => bodyKind({ text: 'x', json: null }), TypeError);
   });
 });

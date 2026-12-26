@@ -6,7 +6,6 @@
     { "name": "Content-Type", "value": "text/plain" }
   ],
   "body": {
-    "type": "text",
-    "content": "created"
+    "text": "created"
   }
 }

@@ -7,7 +7,7 @@ const { E2E_DIR } = require('../index.js');
 
 const SCHEMA_PATH = path.resolve(__dirname, '../../../../httpt-ir.schema.json');
 const schema = JSON.parse(fs.readFileSync(SCHEMA_PATH, 'utf8'));
-const validate = new Ajv2020({ allErrors: true, allowUnionTypes: true }).compile(schema);
+const validate = new Ajv2020({ allErrors: true }).compile(schema);
 
 const request = () => ({ 'schema-version': '1.0', method: 'GET', host: 'api.example.com', uri: '/', headers: [] });
 const response = () => ({ 'schema-version': '1.0', status: 200, headers: [] });
@@ -27,7 +27,7 @@ describe('httpt-ir.schema.json', () => {
     ir.version = 'HTTP/1.1';
     ir['recorder-note'] = { any: 'thing' };
     ir.headers.push({ name: 'Authorization', value: 'Bearer ', 'recorder-redacted': 'api-token' });
-    ir.body = { type: 'provided', 'recorder-file': 'request.body.bin' };
+    ir.body = { provided: 0, 'recorder-file': 'request.body.bin' };
     assert.ok(validate(ir), JSON.stringify(validate.errors));
   });
 
@@ -47,14 +47,14 @@ describe('httpt-ir.schema.json', () => {
     'a header with an empty name': () => ({ ...request(), headers: [{ name: '', value: 'x' }] }),
     'no schema-version': () => { const ir = request(); delete ir['schema-version']; return ir; },
     'another schema-version': () => ({ ...request(), 'schema-version': '2.0' }),
-    'a body without a type': () => ({ ...request(), body: { content: 'x' } }),
-    'an unknown body type': () => ({ ...request(), body: { type: 'xml', content: '<a/>' } }),
-    'a text body without content': () => ({ ...request(), body: { type: 'text' } }),
-    'a text body whose content is an object': () => ({ ...request(), body: { type: 'text', content: {} } }),
-    'a json body whose content is a string': () => ({ ...request(), body: { type: 'json', content: '{}' } }),
-    'a base64 body that is not Base64': () => ({ ...request(), body: { type: 'base64', content: 'not base64!' } }),
-    'a provided body whose content is a string': () => ({ ...request(), body: { type: 'provided', content: '0' } }),
-    'a provided body with a negative index': () => ({ ...request(), body: { type: 'provided', content: -1 } }),
+    'a body with none of the four keys': () => ({ ...request(), body: {} }),
+    'a body with the old type and content': () => ({ ...request(), body: { type: 'text', content: 'x' } }),
+    'a body with two of the four keys': () => ({ ...request(), body: { text: 'x', json: {} } }),
+    'a body with a text and a null json': () => ({ ...request(), body: { text: 'x', json: null } }),
+    'a text body that is an object': () => ({ ...request(), body: { text: {} } }),
+    'a base64 body that is not Base64': () => ({ ...request(), body: { base64: 'not base64!' } }),
+    'a provided body whose index is a string': () => ({ ...request(), body: { provided: '0' } }),
+    'a provided body with a negative index': () => ({ ...request(), body: { provided: -1 } }),
   };
 
   for (const [name, make] of Object.entries(refused)) {
@@ -63,8 +63,10 @@ describe('httpt-ir.schema.json', () => {
     });
   }
 
-  it('accepts a provided body with no content and a bodyless response', () => {
-    assert.ok(validate({ ...request(), body: { type: 'provided' } }), JSON.stringify(validate.errors));
+  it('accepts a bodyless response and bodies whose value is empty or falsy', () => {
     assert.ok(validate(response()), JSON.stringify(validate.errors));
+    for (const body of [{ text: '' }, { base64: '' }, { provided: 0 }, { json: null }, { json: 0 }, { json: false }, { json: '' }, { json: [] }]) {
+      assert.ok(validate({ ...response(), body }), `${JSON.stringify(body)}: ${JSON.stringify(validate.errors)}`);
+    }
   });
 });
