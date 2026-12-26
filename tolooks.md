@@ -173,7 +173,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *The Request-Line* is `[METHOD] [PATH_AND_QUERY]`, with an optional version after it: `GET /path` and `GET /path HTTP/1.1` give the same IR.
       - *The Status-Line* is `[STATUS]`, with an optional version before it and an optional phrase after it: `200`, `HTTP/1.1 200` and `HTTP/1.1 200 OK` give the same IR.
       - *Telling the two apart*: a first line is a Status-Line when its first token begins with `HTTP/` or is three digits; otherwise it is a Request-Line. No method is three digits, so the rule is unambiguous.
-    - [ ] *A leaning, not decided*: a third token on a Request-Line must begin with `HTTP/`, and anything else is a syntax error, not silently dropped. It is most likely a space left in the URI.
+      - *A third token on a Request-Line must be a version*: anything else is a syntax error, not silently dropped. It is most likely a space left in the URI (`GET /my path`).
+    - [ ] *Which versions count* (a leaning): any token of the form `HTTP/<digit>` or `HTTP/<digit>.<digit>`, not `HTTP/1.1` alone. On the wire only `HTTP/1.0` and `HTTP/1.1` are ever written as text, but people paste what tools print, and `curl -v` and browser tools print `HTTP/2 200` and `HTTP/3 200` for messages that had no text form. Since the value is dropped, refusing those would only make pasted messages fail. The form is still checked, so `HTTP/abc` or `HTTPS/1.1` is an error.
     - [ ] The identity template (section 1.6.4) loses `{{ version | raw }}`.
     - [ ] `HttptMessage` in [js/packages/core/src/types.js](js/packages/core/src/types.js), `dispatchCurl`, the echo server's IR and the 22 fixture IRs.
     - [ ] Dimension 6 of the fixtures becomes "a version, any version, is accepted and dropped; so is its absence".
