@@ -17,7 +17,10 @@ describe('E2E Matrix Validation', () => {
     const isErrorFixture = fs.existsSync(path.join(E2E_DIR, `${base}.error.json`));
     let requiredFiles = ['.httpt', '.data.json', '.httpt-r', '.httpt-ir', '.httpt-map'];
     if (isErrorFixture) {
-      requiredFiles = ['.httpt', '.data.json', '.error.json'];
+      // An error of the parse stage happens after hydration, so its fixture has the hydrated text and the map.
+      const error = JSON.parse(fs.readFileSync(path.join(E2E_DIR, `${base}.error.json`), 'utf-8'));
+      if (!['hydrate', 'parse'].includes(error.stage)) assert.fail(`${base}.error.json: "stage" must be "hydrate" or "parse"`);
+      requiredFiles = error.stage === 'parse' ? ['.httpt', '.data.json', '.httpt-r', '.httpt-map', '.error.json'] : ['.httpt', '.data.json', '.error.json'];
       claimedFiles.add(`${base}.error.json`);
     }
 
@@ -105,6 +108,12 @@ describe('E2E Matrix Validation', () => {
       const resolvedPath = path.join(E2E_DIR, `${base}.httpt-r`);
       if (!fs.existsSync(resolvedPath)) continue;
       const problem = resolvedProblem(fs.readFileSync(resolvedPath, 'utf-8'));
+      // A fixture for an error of the parse stage holds a text the grammar must refuse.
+      const errorPath = path.join(E2E_DIR, `${base}.error.json`);
+      if (fs.existsSync(errorPath)) {
+        if (!problem) assert.fail(`${base}.httpt-r: expected a text the grammar refuses, but it is well formed`);
+        continue;
+      }
       if (problem) assert.fail(`${base}.httpt-r: ${problem}`);
     }
   });

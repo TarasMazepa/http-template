@@ -1,3 +1,4 @@
 {
-  "name": "BodyConflictError"
+  "name": "BodyConflictError",
+  "stage": "hydrate"
 }

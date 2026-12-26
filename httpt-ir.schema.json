@@ -23,9 +23,9 @@
       "type": "string"
     },
     "uri": {
-      "description": "A request only: the target path and query string, e.g. /api/v1/search?q=term.",
+      "description": "A request only: the target path and query string, e.g. /api/v1/search?q=term. It starts with \"/\" (or is \"*\"); never an absolute URI, since the scheme and the host are given elsewhere.",
       "type": "string",
-      "minLength": 1
+      "pattern": "^(/.*|\\*)$"
     },
     "status": {
       "description": "A response only: the status code, e.g. 200.",

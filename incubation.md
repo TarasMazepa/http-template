@@ -71,6 +71,8 @@ The execution of an .httpt file consists of three stages: Hydrate, Parse, and Ex
   * **Head Parsing:** The Request Line and Headers are parsed using fast, string splitting. The Request Line is split by spaces, and headers are split by the first colon (`:`).
   * **Request or Response:** The first line decides which message the text is. If its first token is an HTTP version or is three digits, it is a Status-Line and the result is a response; otherwise it is a Request-Line and the result is a request. *(See Section 4.6).*
   * **The HTTP Version:** A version on either line is optional. The parser checks its form, `HTTP/<digit>` or `HTTP/<digit>.<digit>`, and drops it. A third token on a Request-Line that is not a version is a syntax error. *(See Section 4.8).*
+  * **The Request Target:** The target on a Request-Line is a path that starts with `/`, with an optional query (or `*`, as in `OPTIONS *`). An absolute URI such as `https://api.example.com/v1` is a syntax error: the scheme is given out of band and the host by the `Host` header *(see Section 4.7)*, so it would give each a second source.
+  * **Malformed Text:** A hydrated text that does not fit the grammar in [httpt-r.abnf](httpt-r.abnf) makes the parser throw an `HttpSyntaxError` (see Appendix A).
   * **O(1) Body Handoff:** The parser stops reading exactly at the double newline boundary. The unread remainder of the stream (the Body) is handed off directly to the downstream execution client without being buffered or mapped into memory.
   * **Error Handling:** Syntax errors (like malformed headers) caught during this string splitting must still query the **Index Shift Map** to point the error back to the exact character index in the user's original `.httpt` file.
 * **Execute Stage Mechanism** / Hands off / the fully resolved request to the execution client (e.g., `fetch`, `curl`) if the parsed request is valid.
@@ -342,7 +344,7 @@ The same shape is published as a machine-readable JSON Schema (draft 2020-12) in
 * *A request only:*
   * **`host`**: The extracted target host/authority for the request (e.g., `"api.example.internal"`). Note: The Parse Stage should extract the `Host` header (or `:authority` pseudo-header) to populate this root field.
   * **`method`**: The HTTP method (e.g., `GET`, `POST`).
-  * **`uri`**: The exact target path and query string (e.g., `/api/v1/search?q=term`).
+  * **`uri`**: The exact target path and query string (e.g., `/api/v1/search?q=term`). It starts with `/` (or is `*`); it is never an absolute URI.
 * *A response only:*
   * **`status`**: The status code, as an integer (e.g., `200`, `404`).
 * **`headers`**: An array of key-value objects. An array is used instead of a standard JSON dictionary to safely preserve multiple headers with the exact same name without data loss.
@@ -764,6 +766,7 @@ If you are interested in building out execution clients, contributing to the par
 ## Appendix A: Error Dictionary
 
 * **`BodyConflictError`**: Thrown during the Hydration stage when `data.body` is provided but the source `.httpt` template also describes a body of its own: it contains non-whitespace characters after its double-newline boundary, or a `:httpt-body-type:` pseudo-header.
+* **`HttpSyntaxError`**: Thrown during the Parse stage when the hydrated `.httpt-r` text is not well formed by the grammar in [httpt-r.abnf](httpt-r.abnf): for example a Request-Line with a space in its target or an absolute URI as its target, a header line without a colon, or an unknown `:httpt-body-type`. It points back to the position in the source `.httpt` through the Index Shift Map.
 * **`TemplateSyntaxError`**: Thrown during static analysis when the `.httpt` syntax is malformed (e.g., unclosed brackets, unrecognized functions, illegally nested tags), indicating the exact line and character index of the error.
 * **`MissingArgumentError`**: Thrown during static analysis when the template requires a variable that is not provided in the expected contract.
 * **`UnexpectedArgumentError`**: Thrown during static analysis when the expected contract provides a variable that the template never uses.

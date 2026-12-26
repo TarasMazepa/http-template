@@ -86,6 +86,7 @@ describe('Test Utilities', () => {
       'GET /api/items?page=2 HTTP/2\nHost: api.example.com\nX-Empty:\nAccept:  */*  \n',
       'POST /a HTTP/1.1\r\nHost: h\r\n\r\nbody with\n\nits own blank line\n',
       'POST /a\nHost: h\n:HTTPT-Body-Type: json\n\n{"a": 1}\n',
+      'OPTIONS * HTTP/1.1\nHost: h\n',
       '200\n',
       'HTTP/1.1 204\nETag: "v42"\n',
       'HTTP/2 200 \ncontent-type: text/plain\n\nok\n',
@@ -100,6 +101,8 @@ describe('Test Utilities', () => {
     assert.match(resolvedProblem('GET /path HTTP/1.1 extra\n'), /a method, a target and an optional version/);
     assert.match(resolvedProblem('GET\nHost: h\n'), /a method, a target and an optional version/);
     assert.match(resolvedProblem('G(ET /\n'), /not a method/);
+    assert.match(resolvedProblem('GET https://api.example.com/v1 HTTP/1.1\nHost: api.example.com\n'), /not an absolute URI/);
+    assert.match(resolvedProblem('GET api/items\n'), /starts with "\/"/);
     assert.match(resolvedProblem(' GET /\n'), /no space at its start or end/);
     assert.match(resolvedProblem('HTTP/1.1 20\n'), /not a Status-Line/);
     assert.match(resolvedProblem('HTTP/1.1\n'), /not a Status-Line/);

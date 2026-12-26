@@ -174,7 +174,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *Any well-formed version*: `HTTP/<digit>` or `HTTP/<digit>.<digit>`, so `HTTP/2 200` pasted from a tool parses, though HTTP/2 never writes it on the wire.
       - *A third Request-Line token that is not a version is a syntax error*, not dropped: most often a space left in the URI.
     - *Done*: sections 2.1, 1.2, 4.5, 4.6, 2.8 and 4.8; `version` removed from every fixture IR, the identity template, the types, `dispatchCurl` and the echo server; fixtures `017` (`HTTP/2` on a request), `027` (no version on a request), `028` (a Status-Line that is only `201`) and `029` (`HTTP/2 200`).
-    - [ ] *A fixture for the syntax error*: `GET /my path`. It needs a name for an error of the Parse Stage; Appendix A names only hydration and static-analysis errors.
+    - [x] *A fixture for the syntax error*: `032-error-space-in-target`, an `HttpSyntaxError` of the parse stage (2026-12-26).
     - [ ] *Forcing a version where the client can* (a leaning): an option of the adapter, beside the scheme (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag). `dispatchCurl` lost the ability when it stopped reading `ir.version`; nothing used it.
 
 - [ ] **9. The Specification Grouped by Format: Rewording Left to Do**
@@ -224,7 +224,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
           - [ ] *Header values*: any visible characters and UTF-8, with the spaces and tabs around them not part of the value; may be empty.
           - [ ] *Body type values* are lower case (`json`, not `JSON`), while the name `:httpt-body-type` is matched without regard to case.
           - [ ] *Line endings*: `\n` or `\r\n`, each line by itself, so a file may mix them.
-          - [ ] *The request target* is any run of visible characters without a space; the grammar doesn't say whether an absolute URI is allowed (planned fixture `019-absolute-uri`).
+          - *The request target* (decided 2026-12-26) is a path that starts with `/`, or `*`. An absolute URI is a syntax error: section 4.7 already rejected it as a way to carry the scheme, and passed through it would silently override the scheme and host in `dispatchFetch`, which builds the URL with `new URL(ir.uri, ...)`. Fixture `019-absolute-uri`.
+          - [ ] *`HttpSyntaxError`* is the name given to the parser's error for a text the grammar refuses (Appendix A). Chosen while writing the fixtures; open to a better name.
         - [ ] The checker is written by hand from the grammar, not generated from it, so the two can drift. A parser generated from the ABNF would close that.
       - [ ] `.httpt`: a grammar in ABNF: text with `{{ parameter | function }}` tags, the function names, escaping a tag. Expected to force decisions the prose never made (which characters a parameter name may have, whether the spaces inside a tag are required, how escaping meets everything else); each becomes a question or a ToLook.
       - [ ] A way to check the fixtures against the `.httpt` grammar in CI, as `resolvedProblem` does for `.httpt-r`.

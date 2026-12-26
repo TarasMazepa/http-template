@@ -169,7 +169,9 @@ function resolvedProblem(text) {
     const parts = start.split(/ +/);
     if (parts.length < 2 || parts.length > 3) return `line 1: a Request-Line is a method, a target and an optional version: ${JSON.stringify(start)}`;
     if (!new RegExp(`^${TOKEN}$`).test(parts[0])) return `line 1: not a method: ${JSON.stringify(parts[0])}`;
-    if (!new RegExp(`^${CHAR}+$`).test(parts[1])) return `line 1: not a request target: ${JSON.stringify(parts[1])}`;
+    if (!new RegExp(`^(?:/${CHAR}*|\\*)$`).test(parts[1])) {
+      return `line 1: a request target is a path that starts with "/" (or "*"), not an absolute URI: ${JSON.stringify(parts[1])}`;
+    }
     if (parts.length === 3 && !new RegExp(`^${VERSION}$`).test(parts[2])) {
       return `line 1: a third token on a Request-Line must be an HTTP version, found ${JSON.stringify(parts[2])}`;
     }

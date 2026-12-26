@@ -1,0 +1,2 @@
+GET https://api.example.com/api/items/{{ item-id | raw }} HTTP/1.1
+Host: api.example.com

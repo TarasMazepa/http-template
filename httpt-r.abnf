@@ -23,8 +23,13 @@ status-line     = [ http-version 1*SP ] status-code [ 1*SP reason-phrase ]
 
 method          = token
                 ; Not three digits: such a first token makes the line a status-line.
-request-target  = 1*( VCHAR / obs-text )
-                ; No spaces. Usually a path and a query, as in /api/v1/search?q=term.
+request-target  = origin-form / asterisk-form
+origin-form     = "/" *( VCHAR / obs-text )
+                ; A path and an optional query, as in /api/v1/search?q=term. No spaces.
+                ; An absolute URI (https://host/path) does not fit: the scheme is given out of
+                ; band and the host by the Host header, so it would give each a second source.
+asterisk-form   = "*"
+                ; As in "OPTIONS *".
 status-code     = 3DIGIT
 reason-phrase   = *( HTAB / SP / VCHAR / obs-text )
                 ; Accepted and dropped.
