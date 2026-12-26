@@ -159,6 +159,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] An error inside injected text maps back to the place of injection, though its cause is in the data. Is that enough, or should the entry say where it came from?
     - [ ] Headers and a body injected together make two entries at the same `original-start` (as in `011`). One merged entry would say the same; two was chosen so each injection is one entry.
     - [ ] Line endings: are the offsets counted before or after `\r\n` is normalised (section 3.2)? Every fixture uses `\n`.
+    - *Rejected 2026-12-26: an object at the file's root* (`{ "schema-version", "entries": [...] }`), so that fields could be added later. The map is produced as a stream of entries, one per departure, and a wrapping object works against that. The root stays a bare array.
+      - [ ] If a field for the whole map is ever needed (the unit of the offsets, a version), ways that keep it a stream: one entry per line (JSON Lines), which is also easier to read as a stream than a JSON array; or a first entry of another kind.
     - [ ] Units: characters, UTF-16 units or bytes. Every fixture is ASCII before its last tag; one with a non-ASCII value before a tag would settle it. The check counts UTF-16 units, as JavaScript strings do.
 
 - [ ] **8. The HTTP Version Is Optional, Accepted and Dropped: What Is Left**
@@ -199,6 +201,34 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *Access for agents*: reading raw files with `jq` and `grep` works for a small set. For a big one an agent needs to ask questions: list the endpoints seen, show the exchanges for one, compare responses over time, find the statuses an endpoint returned. Whether that is an MCP server, a CLI, or an index file an agent reads first.
     - [ ] Whether the layer lives in this repository or in one of its own.
     - **Related**: **ToLook 4**.
+
+- [ ] **11. Three Documents by Reader, and a Definition File per Artifact**
+  - **Tags**: spec
+  - **Idea**: Rebuild the specification around who reads it, starting from the part that is most settled: the formats. Each artifact gets a definition file a machine can check; then the prose is sorted into three documents.
+  - **Context**: Raised 2026-12-26 while reading the regrouped specification. It reads unevenly because it switches, paragraph by paragraph, between telling a user how to use the thing, telling the story of how it works, and laying down rules for an implementer.
+  - **Investigation**:
+    - *The framing* (2026-12-26): not five file formats, but two inputs and three contracts between stages, each with a saved form so it can be tested.
+      - *Inputs a person provides*: the template (`.httpt`, always written by someone) and the data (an object in a library call; `.data.json` for the CLI and for fixtures).
+      - *Runtime contracts*: `.httpt-r` (between `hydrate` and `parse`), the map (entries emitted while hydrating, read by the parser to point an error back at the template, then dropped), and the IR (between `parse` and `dispatch`). In the ideal case a user never sees them.
+      - *Why they have file forms*: fixtures, which are how an implementation in any language proves it keeps the contracts, and debugging with the CLI. So each needs a saved form that is exactly defined.
+      - *The map is a sequence of entries held in memory*; the JSON array of `.httpt-map` is its saved form. The definition that matters is one entry.
+      - *The IR is the exception*: also a format in its own right, written and read without the pipeline (a recorder, someone bringing their own HTTP client). Its part of `contracts.md` must stand alone.
+    - *Nouns: one definition file per artifact*, in the notation that is standard for its kind.
+      - [x] `.httpt-ir`: [httpt-ir.schema.json](httpt-ir.schema.json) (JSON Schema).
+      - [x] `.httpt-map`: [httpt-map.schema.json](httpt-map.schema.json) (2026-12-26).
+      - [x] `.data.json`: [httpt-data.schema.json](httpt-data.schema.json) (2026-12-26). It takes `StreamDefinition` and the header shape from the IR schema, so they are defined once. All three are run against every fixture by the tests in [js/packages/test-utils/test/](js/packages/test-utils/test/).
+      - [ ] `.httpt-r`: a grammar in ABNF, the notation the HTTP RFCs use: a Request-Line or a Status-Line, headers, the pseudo-header, the blank line, the body.
+      - [ ] `.httpt`: a grammar in ABNF: text with `{{ parameter | function }}` tags, the function names, escaping a tag. Expected to force decisions the prose never made (which characters a parameter name may have, whether the spaces inside a tag are required, how escaping meets everything else); each becomes a question or a ToLook.
+      - [ ] A way to check the fixtures against the two grammars in CI.
+      - [ ] As each definition lands, take the matching prose out of [incubation.md](incubation.md).
+    - *Verbs: the transformations between artifacts* stay prose, since a grammar can't say "drop the final newline" or "the map must fit both texts": `hydrate` (template and data to `.httpt-r` and a map), `parse` (`.httpt-r` to an IR), `dispatch` (an IR to a request).
+    - *Then three documents*, replacing [incubation.md](incubation.md):
+      - [ ] `contracts.md`, for an implementer, human or AI: the definition files and the strict rules of each transformation, the low-level API, the errors. First, since fixtures and implementations depend on it. The IR part must stand alone, for someone who writes IR files without the pipeline.
+      - [ ] `guide.md`, for someone who wants to use it: a template and its data, the functions, injection, the examples, running it with `fetch` or `curl`.
+      - [ ] `how-it-works.md`, for someone curious or evaluating: the pipeline as a story, why `.httpt-r` and the map exist, the design notes, future explorations.
+    - [ ] *Rule IDs*: give each rule in `contracts.md` a short ID and have each fixture name the rules it tests, so the test matrix becomes "rule to fixtures" and shows which rules have no fixture. That is the input an agent needs to implement test-first in any language.
+    - *Not a move*: many paragraphs mix all three kinds and must be pulled apart, so it can't be checked line by line as the regrouping was. One pull request per step.
+    - **Related**: **ToLook 9** (rewording inside the current file; this replaces most of it), **ToLook 6**.
 
 ## Related Documentation
 
