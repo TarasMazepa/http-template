@@ -200,8 +200,8 @@ X-Custom-Tracking: xyz789
 The `"body"` key is a reserved keyword in the `data` context object. It must strictly adhere to the `StreamDefinition` schema *(see Section 1.4.3)*, e.g. `{ "json": { "id": 1 } }` or `{ "provided": 0 }`.
 
 * **Dynamic Body Injection Mechanism** / Injects / the pseudo-header `:httpt-body-type:` with the key that `data.body` has (`text`, `json`, `base64` or `provided`) into the HTTP Head (using the same lookahead buffer mechanism as dynamic headers) if `data.body` is present, and then appends the body content after the double-newline boundary.
-* **Strict Conflict Prevention:** If `data.body` is provided, the source `.httpt` template MUST NOT contain its own body.
-* **Implementation Note (O(1) Collision Detection):** To maintain the single-pass memory footprint, the state machine should transition to a 'Body' state after the double-newline. If it reads any non-whitespace character from the source template while in this state AND `data.body` is defined, it must immediately throw a `BodyConflictError` (see Appendix A).
+* **Strict Conflict Prevention:** If `data.body` is provided, the source `.httpt` template MUST NOT contain its own body, and MUST NOT contain a `:httpt-body-type:` pseudo-header. The body and its kind then come from the data alone. A pseudo-header in the template is refused even when it names the same kind as `data.body`: the kind would have two sources, and the hydrated file would carry the pseudo-header twice.
+* **Implementation Note (O(1) Collision Detection):** To maintain the single-pass memory footprint, the state machine should transition to a 'Body' state after the double-newline. If it reads any non-whitespace character from the source template while in this state AND `data.body` is defined, it must immediately throw a `BodyConflictError` (see Appendix A). The pseudo-header is caught the same way, in the Head: when the state machine reads a header line named `:httpt-body-type` (case-insensitively) AND `data.body` is defined, it throws the same error.
 
 ## 1.4 The Intermediate Representation (.httpt-ir)
 
@@ -713,7 +713,7 @@ If you are interested in building out execution clients, contributing to the par
 
 # Appendix A: Error Dictionary
 
-* **`BodyConflictError`**: Thrown during the Hydration stage when `data.body` is provided but the source `.httpt` template also contains non-whitespace characters after its double-newline boundary.
+* **`BodyConflictError`**: Thrown during the Hydration stage when `data.body` is provided but the source `.httpt` template also describes a body of its own: it contains non-whitespace characters after its double-newline boundary, or a `:httpt-body-type:` pseudo-header.
 * **`TemplateSyntaxError`**: Thrown during static analysis when the `.httpt` syntax is malformed (e.g., unclosed brackets, unrecognized functions, illegally nested tags), indicating the exact line and character index of the error.
 * **`MissingArgumentError`**: Thrown during static analysis when the template requires a variable that is not provided in the expected contract.
 * **`UnexpectedArgumentError`**: Thrown during static analysis when the expected contract provides a variable that the template never uses.

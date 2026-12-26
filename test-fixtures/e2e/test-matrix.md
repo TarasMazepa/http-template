@@ -38,3 +38,6 @@ This ledger maps our test fixtures to the 8 testing dimensions defined in the `r
 | `027-get-no-version` | 6. Protocol Edge Cases | Request line with no version. | ✅ Implemented |
 | `028-response-no-version` | 8. Responses | Status-Line that is only `201`. | ✅ Implemented |
 | `029-response-http-2` | 8. Responses | `HTTP/2 200`, as tools print it: the version is dropped. | ✅ Implemented |
+| **Phase 6: Conflicts Between Template and Data** | | | |
+| `030-error-body-type-conflict` | 7. Dynamic Injection | `BodyConflictError`: the template says `text`, `data.body` is `json`. | ✅ Implemented |
+| `031-error-body-type-same` | 7. Dynamic Injection | `BodyConflictError` even when both say `json`. | ✅ Implemented |

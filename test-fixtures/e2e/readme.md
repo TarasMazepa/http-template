@@ -73,6 +73,7 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 * **Dynamic Headers:** Verify that an array provided in `data.headers` is automatically injected into the HTTP Head, correctly formatted, and placed exactly before the first double-newline boundary.
 * **Dynamic Body:** Verify that a StreamDefinition provided in `data.body` automatically injects the `:httpt-body-type:` pseudo-header into the Head and appends the body content after the double-newline boundary.
 * **Strict Collision (BodyConflictError):** Verify that if `data.body` is provided, and the source `.httpt` template contains any non-whitespace characters after its double-newline boundary, the hydrator immediately throws a `BodyConflictError`.
+* **Pseudo-header Collision (BodyConflictError):** Verify that if `data.body` is provided and the source `.httpt` template contains a `:httpt-body-type:` pseudo-header, the hydrator throws a `BodyConflictError`, whether the pseudo-header names another kind than `data.body` or the same one.
 * **The Identity Template:** Verify that hydrating the minimal Canonical Identity Template (`{{ method | raw }} {{ uri | raw }}...`) with a full `.httpt-ir` JSON context perfectly reconstructs the original request seamlessly.
 
 ### 8. Responses
