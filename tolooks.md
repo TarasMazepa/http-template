@@ -239,6 +239,24 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - *Not a move*: many paragraphs mix all three kinds and must be pulled apart, so it can't be checked line by line as the regrouping was. One pull request per step.
     - **Related**: **ToLook 9** (rewording inside the current file; this replaces most of it), **ToLook 6**.
 
+- [ ] **12. Move the Tests and Fixture Tooling to TypeScript on Bun**
+  - **Tags**: js-sdk, fixtures
+  - **Idea**: Rewrite the JavaScript tests and the fixture tooling in TypeScript, run by Bun, with `dax-sh` where a script shells out. The owner has had great success with this setup in other projects, and it is already this repository's rule for scripts ([docs/seeded/scripting/readme.md](docs/seeded/scripting/readme.md)).
+  - **Context**: Raised 2026-12-26. Today everything under [js/](js/) and [test-fixtures/verify.js](test-fixtures/verify.js) is CommonJS, run by `node --test` with `node:assert`, and typed only through JSDoc comments. CI installs Node 24 and runs `npm ci` and `npm test`.
+  - **Investigation**:
+    - *What would move*:
+      - The fixture tooling: [test-fixtures/verify.js](test-fixtures/verify.js) and the helpers in [js/packages/test-utils/index.js](js/packages/test-utils/index.js) (the fixture loader, the echo server, `mapProblem`, `resolvedProblem`).
+      - The tests in `js/packages/*/test/`, from `node:test` to `bun test`.
+      - The schema checks, which use `ajv`.
+    - *What it buys*: real types for the IR, the map and `StreamDefinition`, checked where they are used, in place of JSDoc; one tool that runs TypeScript, tests and scripts with no build step; the fixture generators written during this work as throwaway Bun scripts could be kept beside the fixtures.
+    - [ ] *The library itself*: whether `@httpt/core` and `@httpt/cli` become TypeScript too, or stay JavaScript that runs on Node unchanged. A library meant for Node, Deno, Bun and the browser can be written in TypeScript and still be published as JavaScript; that needs a build step or types stripped at publish.
+    - [ ] *Node stays a target*: `dispatchFetch` and `dispatchCurl` are tested against a Node `http` echo server and Node streams. Decide whether the tests run on Bun only, or on Bun and Node, since the library is for both.
+    - [ ] *`dax-sh` fits where a test shells out*: `dispatchCurl` spawns `curl` with `node:child_process`. That is library code and stays; `dax-sh` is for the scripts and tests around it.
+    - [ ] *CI*: `oven-sh/setup-bun` in place of, or beside, `setup-node`; `bun install` and `bun test`.
+    - [ ] *Types from the schemas* (**ToLook 6**): with TypeScript in place, generate the IR's types from [httpt-ir.schema.json](httpt-ir.schema.json) instead of writing them by hand.
+    - [ ] *Order*: the fixture tooling first, since it has no consumers outside the tests; then the tests; the library last, if at all.
+    - **Related**: **ToLook 6**, **ToLook 11**.
+
 ## Related Documentation
 
 - [agents.md](agents.md) — Agent guidelines and ToLooks rules.
