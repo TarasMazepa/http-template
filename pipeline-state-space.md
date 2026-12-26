@@ -22,7 +22,7 @@ This document serves as the definitive contract for both the engine's internal l
 **`hydrate-data` (Context Resolution State)**
 * `Exact`: Data dictionary perfectly matches the template's required keys.
 * `Missing-Key`: Template requires a key not present in `data` (Triggers strict runtime error to prevent silent state corruption).
-* `Orphan-Stream`: A `content` index pointer in the data context exceeds the bounds of the provided `streams` array.
+* `Orphan-Stream`: A `provided` index in the data context exceeds the bounds of the provided `streams` array.
 
 **`hydrate-streams` (Injection Placement State)**
 * `None`: 0 streams provided or referenced.

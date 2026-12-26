@@ -1,6 +1,6 @@
 const { spawn } = require('node:child_process');
 const { Readable } = require('node:stream');
-const { dispatchFetch } = require('@httpt/core');
+const { dispatchFetch, bodyKind } = require('@httpt/core');
 
 /**
  * @typedef {import('@httpt/core/src/types').HttptIR} HttptIR
@@ -30,14 +30,13 @@ function dispatchCurl(ir, scheme, bodyStream = null) {
 
     if (ir.body) {
       hasBodyData = true;
-      if (ir.body.type === 'text') {
-        buffer = Buffer.from(ir.body.content, 'utf-8');
-      } else if (ir.body.type === 'json') {
-        buffer = Buffer.from(JSON.stringify(ir.body.content), 'utf-8');
-      } else if (ir.body.type === 'base64') {
-        buffer = Buffer.from(ir.body.content, 'base64');
-      } else if (ir.body.type !== 'provided') {
-        throw new Error(`Unsupported httpt-ir body type: ${ir.body.type}`);
+      const kind = bodyKind(ir.body);
+      if (kind === 'text') {
+        buffer = Buffer.from(ir.body.text, 'utf-8');
+      } else if (kind === 'json') {
+        buffer = Buffer.from(JSON.stringify(ir.body.json), 'utf-8');
+      } else if (kind === 'base64') {
+        buffer = Buffer.from(ir.body.base64, 'base64');
       }
       args.push('--data-binary', '@-');
     }

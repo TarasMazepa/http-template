@@ -5,7 +5,6 @@
     { "name": "Content-Type", "value": "text/plain" }
   ],
   "body": {
-    "type": "text",
-    "content": "No such user: 123"
+    "text": "No such user: 123"
   }
 }

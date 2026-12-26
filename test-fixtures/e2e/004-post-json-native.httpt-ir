@@ -5,8 +5,7 @@
   "uri": "/json-native",
   "headers": [],
   "body": {
-    "type": "json",
-    "content": {
+    "json": {
       "id": 123,
       "enabled": true
     }

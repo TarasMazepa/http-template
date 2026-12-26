@@ -6,12 +6,12 @@ describe('Test Utilities', () => {
   it('binarizeIr text conversion', () => {
     const inputIR = {
       method: 'POST',
-      body: { type: 'text', content: 'hello' }
+      body: { text: 'hello' }
     };
 
     const expectedIR = {
       method: 'POST',
-      body: { type: 'base64', content: Buffer.from('hello', 'utf8').toString('base64') } // 'aGVsbG8='
+      body: { base64: Buffer.from('hello', 'utf8').toString('base64') } // 'aGVsbG8='
     };
 
     const result = binarizeIr(inputIR);
@@ -25,7 +25,7 @@ describe('Test Utilities', () => {
         { name: 'X-Custom-Header', value: 'Value' },
         { name: 'Host', value: 'localhost:8080' } // Should be deleted
       ],
-      body: { type: 'text', content: 'should-be-deleted' }
+      body: { text: 'should-be-deleted' }
     };
 
     const serverIR = {
@@ -49,8 +49,8 @@ describe('Test Utilities', () => {
 
   it('binarizeIr keeps the bytes of a provided body', () => {
     const bytes = Buffer.from([0x00, 0x01, 0xfe, 0xff]);
-    const result = binarizeIr({ method: 'PUT', body: { type: 'provided' } }, bytes);
-    assert.deepEqual(result.body, { type: 'base64', content: bytes.toString('base64') });
+    const result = binarizeIr({ method: 'PUT', body: { provided: 0 } }, bytes);
+    assert.deepEqual(result.body, { base64: bytes.toString('base64') });
   });
 
   it('isResponseIr tells a response from a request by its status', () => {

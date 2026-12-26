@@ -5,9 +5,13 @@
  */
 
 /**
- * @typedef {Object} HttptBody
- * @property {"text"|"base64"|"json"|"provided"} type
- * @property {any} [content] - The payload data (String for "text" and "base64", Object/Array for "json", the stream index for "provided")
+ * A body has exactly one of these four keys. Which key is present says what kind of body it is;
+ * test for the key, not for a truthy value (`{ "json": null }` and `{ "text": "" }` are bodies).
+ * @typedef {{ text: string } | { json: any } | { base64: string } | { provided: number }} HttptBody
+ * - `text`: the body as a UTF-8 string
+ * - `json`: the body as a parsed JSON value
+ * - `base64`: the body's bytes, Base64-encoded
+ * - `provided`: the index of the stream, buffer or file that holds the body's bytes, handed over separately
  */
 
 /**

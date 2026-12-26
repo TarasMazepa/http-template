@@ -5,7 +5,6 @@
   "uri": "/text-endpoint",
   "headers": [],
   "body": {
-    "type": "text",
-    "content": "This is an explicit text body."
+    "text": "This is an explicit text body."
   }
 }

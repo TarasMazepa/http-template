@@ -6,7 +6,6 @@
     { "name": "x-request-id", "value": "req-7f3a" }
   ],
   "body": {
-    "type": "text",
-    "content": "ok"
+    "text": "ok"
   }
 }

@@ -6,8 +6,7 @@
     { "name": "X-Request-Id", "value": "req-7f3a" }
   ],
   "body": {
-    "type": "json",
-    "content": {
+    "json": {
       "id": 123,
       "name": "Generic User"
     }

@@ -5,5 +5,5 @@
   "headers": [
     { "name": "Content-Type", "value": "application/json" }
   ],
-  "body": { "type": "provided", "content": 0 }
+  "body": { "provided": 0 }
 }

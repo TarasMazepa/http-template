@@ -3,8 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "main": "index.js",
-  "dependencies": {},
   "scripts": {
     "test": "node --test"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0"
   }
 }

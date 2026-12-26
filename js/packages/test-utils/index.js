@@ -38,8 +38,7 @@ function createEchoServer() {
 
       if (rawBody.length > 0) {
         ir.body = {
-          type: 'base64',
-          content: rawBody.toString('base64')
+          base64: rawBody.toString('base64')
         };
       }
 
@@ -67,28 +66,22 @@ function binarizeIr(ir, providedContent = null) {
   const result = JSON.parse(JSON.stringify(ir));
 
   if (result.body) {
-    let rawBuffer;
-    switch (result.body.type) {
-      case 'text':
-        rawBuffer = Buffer.from(result.body.content, 'utf8');
-        break;
-      case 'json':
-        rawBuffer = Buffer.from(JSON.stringify(result.body.content), 'utf8');
-        break;
-      case 'base64':
-        rawBuffer = Buffer.from(result.body.content, 'base64');
-        break;
-      case 'provided':
-        rawBuffer = providedContent ? Buffer.from(providedContent) : Buffer.alloc(0);
-        break;
-      default:
-        rawBuffer = Buffer.alloc(0);
+let rawBuffer;
+    if (Object.hasOwn(result.body, 'text')) {
+      rawBuffer = Buffer.from(result.body.text, 'utf8');
+    } else if (Object.hasOwn(result.body, 'json')) {
+      rawBuffer = Buffer.from(JSON.stringify(result.body.json), 'utf8');
+    } else if (Object.hasOwn(result.body, 'base64')) {
+      rawBuffer = Buffer.from(result.body.base64, 'base64');
+    } else if (Object.hasOwn(result.body, 'provided')) {
+      rawBuffer = providedContent ? Buffer.from(providedContent) : Buffer.alloc(0);
+    } else {
+      rawBuffer = Buffer.alloc(0);
     }
 
     if (rawBuffer.length > 0) {
       result.body = {
-        type: 'base64',
-        content: rawBuffer.toString('base64')
+        base64: rawBuffer.toString('base64')
       };
     } else {
       delete result.body;
@@ -146,8 +139,8 @@ function loadE2eFixtures() {
     let streamContent = null;
     let streamFilePath = null;
 
-    if (ir && ir.body && ir.body.type === 'provided') {
-      const streamIndex = ir.body.content !== undefined ? ir.body.content : 0;
+    if (ir && ir.body && Object.hasOwn(ir.body, 'provided')) {
+      const streamIndex = ir.body.provided;
       const streamFileName = `${irFile}-provided-stream-${streamIndex}`;
       const potentialStreamPath = path.join(E2E_DIR, streamFileName);
 

@@ -8,7 +8,6 @@
     { "name": "Content-Type", "value": "application/json" }
   ],
   "body": {
-    "type": "text",
-    "content": "{\n  \"user preferences\": { \"theme\": \"dark\", \"notifications\": false },\n  \"name\": \"Generic User\"\n}"
+    "text": "{\n  \"user preferences\": { \"theme\": \"dark\", \"notifications\": false },\n  \"name\": \"Generic User\"\n}"
   }
 }
