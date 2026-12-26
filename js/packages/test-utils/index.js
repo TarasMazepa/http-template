@@ -97,6 +97,51 @@ function isResponseIr(ir) {
   return ir !== null && typeof ir === 'object' && ir.status !== undefined;
 }
 
+/**
+ * Says why an Index Shift Map does not fit its template and resolved text, or returns null when it does.
+ * Outside the map's entries the two texts must be identical. At an entry the template skips
+ * `original-length` characters, which are exactly one tag (or nothing, for text injected from the data),
+ * and the resolved text skips `hydrated-length`. No tag may be left outside an entry.
+ * @param {string} template - the .httpt text
+ * @param {string} resolved - the .httpt-r text
+ * @param {Array<Object>} map - the .httpt-map entries
+ * @returns {string | null}
+ */
+function mapProblem(template, resolved, map) {
+  if (!Array.isArray(map)) return 'the map must be an array';
+  const TAG = /\{\{[^{}]*\}\}/;
+  let original = 0;
+  let hydrated = 0;
+  for (let i = 0; i < map.length; i++) {
+    const entry = map[i];
+    const originalStart = entry['original-start'];
+    const hydratedStart = entry['hydrated-start'];
+    const originalLength = entry['original-length'];
+    const hydratedLength = entry['hydrated-length'];
+    if (![originalStart, hydratedStart, originalLength, hydratedLength].every(n => Number.isInteger(n) && n >= 0)) {
+      return `entry ${i}: the four fields must be whole numbers from 0`;
+    }
+    if (originalStart < original) return `entry ${i}: starts before the previous entry ends`;
+    const literal = template.slice(original, originalStart);
+    if (TAG.test(literal)) return `entry ${i}: a tag before it has no entry`;
+    if (hydratedStart !== hydrated + literal.length) {
+      return `entry ${i}: "hydrated-start" is ${hydratedStart}, the texts put it at ${hydrated + literal.length}`;
+    }
+    if (resolved.slice(hydrated, hydratedStart) !== literal) return `entry ${i}: the text before it differs between the two files`;
+    const replaced = template.slice(originalStart, originalStart + originalLength);
+    if (originalLength > 0 && !new RegExp(`^${TAG.source}$`).test(replaced)) {
+      return `entry ${i}: covers ${JSON.stringify(replaced)}, which is not exactly one tag`;
+    }
+    original = originalStart + originalLength;
+    hydrated = hydratedStart + hydratedLength;
+    if (original > template.length || hydrated > resolved.length) return `entry ${i}: runs past the end of a file`;
+  }
+  const tail = template.slice(original);
+  if (TAG.test(tail)) return 'a tag after the last entry has no entry';
+  if (resolved.slice(hydrated) !== tail) return 'the text after the last entry differs between the two files';
+  return null;
+}
+
 function getFixtureBaseNames() {
   const files = fs.readdirSync(E2E_DIR);
   return files.filter(f => f.endsWith('.httpt')).map(f => f.replace('.httpt', ''));
@@ -183,4 +228,4 @@ function normalizeForEchoServer(expectedIR, serverIR, adapterName) {
   }
 }
 
-module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames, isResponseIr };
+module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames, isResponseIr, mapProblem };

@@ -1,1 +1,7 @@
-[]
+[
+  { "hydrated-start": 0, "original-start": 0, "hydrated-length": 5, "original-length": 18 },
+  { "hydrated-start": 6, "original-start": 19, "hydrated-length": 13, "original-length": 15 },
+  { "hydrated-start": 26, "original-start": 41, "hydrated-length": 20, "original-length": 16 },
+  { "hydrated-start": 47, "original-start": 58, "hydrated-length": 31, "original-length": 0 },
+  { "hydrated-start": 78, "original-start": 58, "hydrated-length": 27, "original-length": 0 }
+]

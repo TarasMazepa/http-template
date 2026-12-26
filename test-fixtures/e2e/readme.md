@@ -39,6 +39,7 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 * **Unix-style:** `\n\n` (LF).
 * **Minimalist:** Request line immediately followed by double-newline (no headers).
 * **Body Junk:** Body containing its own double-newlines (must not trigger a second split).
+* **The Final Newline:** The newline that ends the file is not part of a `text` body: the `.httpt-r` body is the IR's `body.text` followed by one newline. [../verify.js](../verify.js) checks this for every fixture.
 
 ### 3. Header & Pseudo-Header Hygiene
 
@@ -54,6 +55,8 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 
 ### 5. Source Mapping (Index Shift Map)
 
+* **Identical Outside the Entries:** Outside the ranges the map lists, `.httpt` and `.httpt-r` are the same text. Each entry covers exactly one tag, or nothing when the text was injected. [../verify.js](../verify.js) checks this for every fixture, without `hydrate`.
+* **Injection:** Headers from `data.headers` and a body from `data.body` each make an entry with `original-length` `0` at the place of injection.
 * **Expansion:** `{{ a }}` (6 chars) $\rightarrow$ `long-value` (10 chars).
 * **Contraction:** `{{ long-name }}` (13 chars) $\rightarrow$ `1` (1 char).
 * **Multi-line:** Variables resolving to strings containing newlines.

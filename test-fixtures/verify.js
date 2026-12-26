@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const { E2E_DIR, getFixtureBaseNames } = require('../js/packages/test-utils/index.js');
+const { E2E_DIR, getFixtureBaseNames, mapProblem } = require('../js/packages/test-utils/index.js');
 
 describe('E2E Matrix Validation', () => {
   it('should verify all required files exist and are well-formed', () => {
@@ -73,6 +73,30 @@ describe('E2E Matrix Validation', () => {
     const orphans = allFiles.filter(f => !claimedFiles.has(f));
     if (orphans.length > 0) {
       assert.fail(`Found orphaned or improperly named files in e2e/: ${orphans.join(', ')}`);
+    }
+  });
+
+  it('should have an Index Shift Map that fits each template and its resolved text', () => {
+    for (const base of getFixtureBaseNames()) {
+      const mapPath = path.join(E2E_DIR, `${base}.httpt-map`);
+      if (!fs.existsSync(mapPath)) continue;
+      const template = fs.readFileSync(path.join(E2E_DIR, `${base}.httpt`), 'utf-8');
+      const resolved = fs.readFileSync(path.join(E2E_DIR, `${base}.httpt-r`), 'utf-8');
+      const problem = mapProblem(template, resolved, JSON.parse(fs.readFileSync(mapPath, 'utf-8')));
+      if (problem) assert.fail(`${base}.httpt-map: ${problem}`);
+    }
+  });
+
+  it('should end each text body in .httpt-r with one newline that the IR leaves out', () => {
+    for (const base of getFixtureBaseNames()) {
+      const irPath = path.join(E2E_DIR, `${base}.httpt-ir`);
+      if (!fs.existsSync(irPath)) continue;
+      const ir = JSON.parse(fs.readFileSync(irPath, 'utf-8'));
+      if (!ir.body || !Object.hasOwn(ir.body, 'text')) continue;
+      const resolved = fs.readFileSync(path.join(E2E_DIR, `${base}.httpt-r`), 'utf-8');
+      const boundary = resolved.indexOf('\n\n');
+      assert.ok(boundary >= 0, `${base}.httpt-r: no blank line before the body`);
+      assert.strictEqual(resolved.slice(boundary + 2), ir.body.text + '\n', `${base}: the body in .httpt-r is not the IR's text followed by one newline`);
     }
   });
 });
