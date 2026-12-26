@@ -249,12 +249,17 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - The tests in `js/packages/*/test/`, from `node:test` to `bun test`.
       - The schema checks, which use `ajv`.
     - *What it buys*: real types for the IR, the map and `StreamDefinition`, checked where they are used, in place of JSDoc; one tool that runs TypeScript, tests and scripts with no build step; the fixture generators written during this work as throwaway Bun scripts could be kept beside the fixtures.
-    - [ ] *The library itself*: whether `@httpt/core` and `@httpt/cli` become TypeScript too, or stay JavaScript that runs on Node unchanged. A library meant for Node, Deno, Bun and the browser can be written in TypeScript and still be published as JavaScript; that needs a build step or types stripped at publish.
-    - [ ] *Node stays a target*: `dispatchFetch` and `dispatchCurl` are tested against a Node `http` echo server and Node streams. Decide whether the tests run on Bun only, or on Bun and Node, since the library is for both.
+    - *Decided 2026-12-26*:
+      - *What a user installs is always plain JavaScript.* A package published as TypeScript can't be used everywhere: a browser doesn't run it, and Node refuses to strip types from files inside `node_modules`. TypeScript is for the tests and the tooling; if the library's source ever becomes TypeScript, it is compiled to JavaScript, with type declarations, when published.
+      - *The core runs anywhere*: browser, Node, Bun, Deno. It uses web-standard APIs only (`fetch`, `ReadableStream`, `Uint8Array`, `atob`). Anything tied to one runtime is a companion beside it, never a requirement: `@httpt/cli` with `dispatchCurl` (it spawns a process) is the first.
+      - *Order*: the fixture tooling first, then the tests, the library last if at all. TypeScript on Bun with `dax-sh` is much easier to review.
+    - [x] `dispatchFetch` decoded a Base64 body with Node's `Buffer`; it now uses `atob` and a `Uint8Array` (2026-12-26).
+    - [ ] *The core is CommonJS* (`require`, `module.exports`), which a browser can't load without a bundler. ES modules are the form that runs everywhere.
+    - [ ] *The `NativeStream` type* in [js/packages/core/src/types.js](js/packages/core/src/types.js) names `node:stream` and `Buffer`; the core's own type should name only web-standard ones, with the Node ones accepted by a companion.
+    - [ ] *Proving "runs anywhere"*: the main suite is TypeScript on Bun. The same fixtures should also be run through the shipped JavaScript on Node, as a thin second check, and later in a browser. Fixtures are how any implementation on any runtime proves itself.
     - [ ] *`dax-sh` fits where a test shells out*: `dispatchCurl` spawns `curl` with `node:child_process`. That is library code and stays; `dax-sh` is for the scripts and tests around it.
     - [ ] *CI*: `oven-sh/setup-bun` in place of, or beside, `setup-node`; `bun install` and `bun test`.
     - [ ] *Types from the schemas* (**ToLook 6**): with TypeScript in place, generate the IR's types from [httpt-ir.schema.json](httpt-ir.schema.json) instead of writing them by hand.
-    - [ ] *Order*: the fixture tooling first, since it has no consumers outside the tests; then the tests; the library last, if at all.
     - **Related**: **ToLook 6**, **ToLook 11**.
 
 ## Related Documentation

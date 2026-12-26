@@ -5,6 +5,19 @@ const { bodyKind } = require('./body-kind');
  */
 
 /**
+ * Decodes Base64 into bytes with web-standard APIs only, so this module runs in a browser
+ * as well as on Node, Bun and Deno. (Node's Buffer is not available everywhere.)
+ * @param {string} base64
+ * @returns {Uint8Array}
+ */
+function bytesFromBase64(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+/**
  * Dispatches an httpt IR via the native fetch API.
  * @param {HttptIR} ir
  * @param {string} scheme - e.g., "https", "http"
@@ -27,7 +40,7 @@ const kind = bodyKind(ir.body);
     switch (kind) {
       case 'text': requestBody = ir.body.text; break;
       case 'json': requestBody = JSON.stringify(ir.body.json); break;
-      case 'base64': requestBody = Buffer.from(ir.body.base64, 'base64'); break;
+      case 'base64': requestBody = bytesFromBase64(ir.body.base64); break;
       case 'provided': requestBody = bodyStream; break;
     }
     requestInit.body = requestBody;
