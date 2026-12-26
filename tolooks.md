@@ -116,7 +116,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *The newline that ends a body*: section 1.2 now says the file's last newline ends the file, not the body, and the parser drops exactly one; a body that ends with a newline is written with an empty line after it. This is what every fixture already did, and [test-fixtures/verify.js](test-fixtures/verify.js) now checks it. Confirmed by the owner 2026-12-25.
       - *Executor names*: `executeTarget` is gone; the facade calls one of the `dispatch*` adapters.
       - *"Flat text streams"* (section 1.4.2) now names `.httpt-r` only.
-    - [ ] *A pseudo-header in the template and a body in the data*: section 1.3.5 makes body text in a template alongside `data.body` a `BodyConflictError`, but says nothing of a template that has only `:httpt-body-type:` (say `text`) when `data.body` names another kind (say `json`). Hydration would write the pseudo-header twice. A leaning (2026-12-25): the same error, since the kind then has two sources. No fixture covers it.
+      - *A pseudo-header in the template and a body in the data* (decided 2026-12-26): a `BodyConflictError`, as for body text, even when both name the same kind, since the kind would have two sources and the pseudo-header would be written twice. Section 1.3.5, Appendix A, fixtures `030` and `031`.
     - [ ] *A fixture for a body that ends with a newline*, written with an empty line after it, to pin the new rule from both sides.
     - [ ] *[pipeline-state-space.md](pipeline-state-space.md)* has vectors for the hydrate stage only; parse and dispatch are missing.
 
