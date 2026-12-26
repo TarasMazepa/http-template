@@ -192,6 +192,19 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *The pseudo-header spans three formats*: written in `.httpt`, carried by `.httpt-r`, consumed on the way to the IR. Define it once, in the `.httpt-r` file, and link to it from the other two.
     - [ ] Whether [httpt-ir.schema.json](httpt-ir.schema.json) and `StreamDefinition` (shared by the IR and the data context) belong with the IR file or with the shared definitions.
 
+- [ ] **10. An Archive Layer on Top of the IR, and Access for Agents**
+  - **Tags**: recording, ir
+  - **Idea**: The IR is in use as an archival format: a recorder keeps every request and response as `.httpt-ir` files. Keep the IR itself the description of one message, and let what an archive needs beyond that grow as a layer on top: first as one recorder's conventions, later perhaps as a document of its own and a server that gives agents access to a large set of exchanges (MCP is the obvious candidate).
+  - **Context**: Raised 2026-12-26. Several questions in **ToLook 4** were answered "left to the recorder" one at a time (a body's file, the mark for a removed secret, the scheme, time and pairing). This item names what they have in common, so it isn't read as "http-template is not for archives".
+  - **Investigation**:
+    - *The line today*: the specification describes one message. Fields a recorder adds are allowed and ignored by other readers (section 1.4.6, *Unknown fields*).
+    - *What an archive needs that one message doesn't have*: which response answers which request; time and duration; the scheme, port and final URL; a failure with no response; what was removed as secret, in a header, a query or a body; where a large or binary body's bytes are; the same body stored once though seen many times.
+    - *A parsed view beside the exact text* (`text` with `json` next to it, raised 2026-12-26): useful only to someone reading a stored message, so it belongs to this layer, not to the IR. The specification keeps exactly one key in a body. A recorder stores `text`, which is exact and one `jq '.body.text | fromjson'` away from the parsed form, and may add the parsed view in a field of its own.
+    - *When to write it down*: after the first recorder has been used for a while. Its field names and folder layout are then the draft, with real use behind them.
+    - [ ] *Access for agents*: reading raw files with `jq` and `grep` works for a small set. For a big one an agent needs to ask questions: list the endpoints seen, show the exchanges for one, compare responses over time, find the statuses an endpoint returned. Whether that is an MCP server, a CLI, or an index file an agent reads first.
+    - [ ] Whether the layer lives in this repository or in one of its own.
+    - **Related**: **ToLook 4**.
+
 ## Related Documentation
 
 - [agents.md](agents.md) — Agent guidelines and ToLooks rules.
