@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/TarasMazepa/http-template/main/httpt-map.schema.json",
+  "title": "HTTP Template Index Shift Map (.httpt-map)",
+  "description": "Where a resolved template (.httpt-r) departs from its source (.httpt): one entry for each tag that was resolved and for each piece of text injected from the data, in the order they occur. Outside the entries the two texts are identical. This schema checks one map by itself; that it fits its two texts is checked against them.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/entry"
+  },
+  "$defs": {
+    "entry": {
+      "type": "object",
+      "required": [
+        "hydrated-start",
+        "original-start",
+        "hydrated-length",
+        "original-length"
+      ],
+      "properties": {
+        "hydrated-start": {
+          "description": "Where the replacement begins in the .httpt-r text, counted from 0.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "original-start": {
+          "description": "Where the replaced text begins in the .httpt text, counted from 0.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "hydrated-length": {
+          "description": "The length of the replacement in the .httpt-r text.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "original-length": {
+          "description": "The length of the replaced text in the .httpt text: a tag's length, or 0 for text injected from the data.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

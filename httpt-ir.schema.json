@@ -41,7 +41,8 @@
       }
     },
     "body": {
-      "$ref": "#/$defs/body"
+      "description": "The payload. Omitted when the message has no body.",
+      "$ref": "#/$defs/stream-definition"
     }
   },
   "oneOf": [
@@ -85,25 +86,25 @@
         }
       }
     },
-    "body": {
-      "description": "The payload. Omitted when the message has no body. It has exactly one of text, json, base64 and provided; the key that is present says what kind of body it is.",
+    "stream-definition": {
+      "description": "A value in one of four forms. It has exactly one of text, json, base64 and provided; the key that is present says which. As an IR's body it is the payload, omitted when the message has none.",
       "type": "object",
       "properties": {
         "text": {
-          "description": "The body as a UTF-8 string.",
+          "description": "The value as a UTF-8 string.",
           "type": "string"
         },
         "json": {
-          "description": "The body as a parsed JSON value. Any value, null included."
+          "description": "The value as a parsed JSON value. Any value, null included."
         },
         "base64": {
-          "description": "The body's bytes, Base64-encoded.",
+          "description": "The value's bytes, Base64-encoded.",
           "type": "string",
           "pattern": "^[A-Za-z0-9+/]*={0,2}$",
           "contentEncoding": "base64"
         },
         "provided": {
-          "description": "The body's bytes are not in this file. The index of the stream, buffer or file that holds them, handed over separately.",
+          "description": "The value's bytes are not written here. The index of the stream, buffer or file that holds them, handed over separately.",
           "type": "integer",
           "minimum": 0
         }
@@ -129,7 +130,8 @@
             "provided"
           ]
         }
-      ]
+      ],
+      "title": "StreamDefinition"
     }
   }
 }

@@ -200,6 +200,28 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] Whether the layer lives in this repository or in one of its own.
     - **Related**: **ToLook 4**.
 
+- [ ] **11. Three Documents by Reader, and a Definition File per Artifact**
+  - **Tags**: spec
+  - **Idea**: Rebuild the specification around who reads it, starting from the part that is most settled: the formats. Each artifact gets a definition file a machine can check; then the prose is sorted into three documents.
+  - **Context**: Raised 2026-12-26 while reading the regrouped specification. It reads unevenly because it switches, paragraph by paragraph, between telling a user how to use the thing, telling the story of how it works, and laying down rules for an implementer.
+  - **Investigation**:
+    - *Nouns: one definition file per artifact*, in the notation that is standard for its kind.
+      - [x] `.httpt-ir`: [httpt-ir.schema.json](httpt-ir.schema.json) (JSON Schema).
+      - [x] `.httpt-map`: [httpt-map.schema.json](httpt-map.schema.json) (2026-12-26).
+      - [x] `.data.json`: [httpt-data.schema.json](httpt-data.schema.json) (2026-12-26). It takes `StreamDefinition` and the header shape from the IR schema, so they are defined once. All three are run against every fixture by the tests in [js/packages/test-utils/test/](js/packages/test-utils/test/).
+      - [ ] `.httpt-r`: a grammar in ABNF, the notation the HTTP RFCs use: a Request-Line or a Status-Line, headers, the pseudo-header, the blank line, the body.
+      - [ ] `.httpt`: a grammar in ABNF: text with `{{ parameter | function }}` tags, the function names, escaping a tag. Expected to force decisions the prose never made (which characters a parameter name may have, whether the spaces inside a tag are required, how escaping meets everything else); each becomes a question or a ToLook.
+      - [ ] A way to check the fixtures against the two grammars in CI.
+      - [ ] As each definition lands, take the matching prose out of [incubation.md](incubation.md).
+    - *Verbs: the transformations between artifacts* stay prose, since a grammar can't say "drop the final newline" or "the map must fit both texts": `hydrate` (template and data to `.httpt-r` and a map), `parse` (`.httpt-r` to an IR), `dispatch` (an IR to a request).
+    - *Then three documents*, replacing [incubation.md](incubation.md):
+      - [ ] `contracts.md`, for an implementer, human or AI: the definition files and the strict rules of each transformation, the low-level API, the errors. First, since fixtures and implementations depend on it. The IR part must stand alone, for someone who writes IR files without the pipeline.
+      - [ ] `guide.md`, for someone who wants to use it: a template and its data, the functions, injection, the examples, running it with `fetch` or `curl`.
+      - [ ] `how-it-works.md`, for someone curious or evaluating: the pipeline as a story, why `.httpt-r` and the map exist, the design notes, future explorations.
+    - [ ] *Rule IDs*: give each rule in `contracts.md` a short ID and have each fixture name the rules it tests, so the test matrix becomes "rule to fixtures" and shows which rules have no fixture. That is the input an agent needs to implement test-first in any language.
+    - *Not a move*: many paragraphs mix all three kinds and must be pulled apart, so it can't be checked line by line as the regrouping was. One pull request per step.
+    - **Related**: **ToLook 9** (rewording inside the current file; this replaces most of it), **ToLook 6**.
+
 ## Related Documentation
 
 - [agents.md](agents.md) — Agent guidelines and ToLooks rules.

@@ -204,7 +204,7 @@ Content-Type: application/pdf
 
 ### 2.6 Dynamic Header Injection
 
-The Hydration Stage supports dynamic header injection without requiring explicit template placeholders. The `data` context object reserves the `"headers"` keyword for this purpose.
+The Hydration Stage supports dynamic header injection without requiring explicit template placeholders. The `data` context object reserves the `"headers"` keyword for this purpose. The shape of the `data` context, with its two reserved keys, is defined by the JSON Schema in [httpt-data.schema.json](httpt-data.schema.json).
 
 * **Dynamic Header Injection Mechanism** / Injects / a dynamic array of headers into the generated `.httpt-r` output without requiring explicit placeholders.
 
@@ -287,6 +287,8 @@ Because the hydrated `.httpt-r` output is consumed by execution clients (e.g., `
 ### 3.3 Design Note: Source Mapping Trade-off
 
 See the 'Source Mapping' subsection in the Processing Workflow (Section 1.2) for the Index Shift Map implementation and rationale.
+
+The shape of a `.httpt-map` file is defined by the JSON Schema in [httpt-map.schema.json](httpt-map.schema.json).
 
 ## 4. The Intermediate Representation (.httpt-ir)
 

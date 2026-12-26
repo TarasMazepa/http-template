@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/TarasMazepa/http-template/main/httpt-data.schema.json",
+  "title": "HTTP Template Data Context (.data.json)",
+  "description": "The values a template is hydrated with. Every key is a parameter a tag can name, with any JSON value, except the two reserved keys below. A parameter whose value is handed over separately, as a stream, a buffer or a file, is written as a StreamDefinition with the provided key.",
+  "type": "object",
+  "properties": {
+    "headers": {
+      "description": "Reserved. Headers injected at the end of the template's own headers, in order.",
+      "type": "array",
+      "items": {
+        "$ref": "httpt-ir.schema.json#/$defs/header"
+      }
+    },
+    "body": {
+      "description": "Reserved. The body, injected in place of one written in the template.",
+      "$ref": "httpt-ir.schema.json#/$defs/stream-definition"
+    }
+  }
+}
