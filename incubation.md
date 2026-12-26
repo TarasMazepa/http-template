@@ -14,14 +14,14 @@ This document serves as the technical specification for the templating syntax, t
 
 At its core, the structure of an `.httpt` file is **modeled after** the standard HTTP message format (RFC 9110/9112). While the source template (`.httpt`) may contain placeholders that do not conform to HTTP syntax, the *hydrated result* (`.httpt-r`) must structurally represent a valid HTTP request. The file is always divided into three distinct parts:
 
-1. **The Request Line:** Defines the method, the target URI (which can be templated), and the HTTP version.
+1. **The Request Line:** Defines the method and the target URI (which can be templated). An HTTP version may follow, as it does in plain HTTP; it is optional and is not kept *(see Section 1.6.5)*.
 2. **The Headers:** A list of key-value pairs.
 3. **The Body (Optional):** Separated from the headers by a mandatory blank line.
 
 ### 1.1.2 Anatomy of the Template
 
 ```http
-[METHOD] [PATH_AND_QUERY] [HTTP_VERSION]
+[METHOD] [PATH_AND_QUERY] [Optional HTTP_VERSION]
 [Header-Name]: [Header-Value]
 [Header-Name]: [Header-Value]
 
@@ -40,7 +40,8 @@ The execution of an .httpt file consists of three stages: Hydrate, Parse, and Ex
 * **Parse Stage Mechanism (Parser)** / Deconstructs / the hydrated `.httpt-r` string or stream using a fast parser designed for a strict subset of HTTP.
   * **Separation of Head and Body:** The parser scans the hydrated string or stream strictly for the first double newline (`\r\n\r\n` or `\n\n`). Everything before is the Head; everything after is the Body. *(See Design Note: Line Endings in Section VII for rationale).* If the parser reaches the End of File (EOF) before encountering a double newline, it must gracefully finalize the Head state and assume the request has no body.
   * **Head Parsing:** The Request Line and Headers are parsed using fast, string splitting. The Request Line is split by spaces, and headers are split by the first colon (`:`).
-  * **Request or Response:** The first line decides which message the text is. If its first token begins with `HTTP/`, it is a Status-Line and the result is a response; otherwise it is a Request-Line and the result is a request. *(See Section 1.4.7).*
+  * **Request or Response:** The first line decides which message the text is. If its first token is an HTTP version or is three digits, it is a Status-Line and the result is a response; otherwise it is a Request-Line and the result is a request. *(See Section 1.4.7).*
+  * **The HTTP Version:** A version on either line is optional. The parser checks its form, `HTTP/<digit>` or `HTTP/<digit>.<digit>`, and drops it. A third token on a Request-Line that is not a version is a syntax error. *(See Section 1.6.5).*
   * **O(1) Body Handoff:** The parser stops reading exactly at the double newline boundary. The unread remainder of the stream (the Body) is handed off directly to the downstream execution client without being buffered or mapped into memory.
   * **Error Handling:** Syntax errors (like malformed headers) caught during this string splitting must still query the **Index Shift Map** to point the error back to the exact character index in the user's original `.httpt` file.
 * **Execute Stage Mechanism** / Hands off / the fully resolved request to the execution client (e.g., `fetch`, `curl`) if the parsed request is valid.
@@ -260,7 +261,6 @@ The JSON object represents the fully resolved message, stripped of all internal 
   * **`uri`**: The exact target path and query string (e.g., `/api/v1/search?q=term`).
 * *A response only:*
   * **`status`**: The status code, as an integer (e.g., `200`, `404`).
-* **`version`**: The HTTP protocol version (e.g., `HTTP/1.1`).
 * **`headers`**: An array of key-value objects. An array is used instead of a standard JSON dictionary to safely preserve multiple headers with the exact same name without data loss.
 * `body` *(Optional)*: An object defining the payload structure using the `StreamDefinition` schema.
   * `type`: Indicates how the execution client should handle the content. Strict allowed values:
@@ -281,7 +281,7 @@ An IR describes a request or a response, and its own fields say which:
 * A **request** has `method`, `uri` and `host`, and no `status`.
 * A **response** has `status`, and no `method`, `uri` or `host`.
 
-An IR MUST have exactly one of `method` and `status`. There is no separate field naming the kind, and the name of the file does not decide it: `request.httpt-ir` and `response.httpt-ir` are a convenient convention for an exchange kept in one folder, but an IR that is piped, renamed or held in memory still says what it is. Everything else (`schema-version`, `version`, `headers`, `body`) is the same for both, and so are the templating syntax, dynamic header and body injection, and the body types.
+An IR MUST have exactly one of `method` and `status`. There is no separate field naming the kind, and the name of the file does not decide it: `request.httpt-ir` and `response.httpt-ir` are a convenient convention for an exchange kept in one folder, but an IR that is piped, renamed or held in memory still says what it is. Everything else (`schema-version`, `headers`, `body`) is the same for both, and so are the templating syntax, dynamic header and body injection, and the body types.
 
 **What a response IR is for:**
 
@@ -293,15 +293,16 @@ An IR MUST have exactly one of `method` and `status`. There is no separate field
 **The Status-Line.** In a `.httpt` or `.httpt-r` file a response begins with a Status-Line in place of the Request-Line:
 
 ```http
-[HTTP_VERSION] [STATUS]
+[Optional HTTP_VERSION] [STATUS] [Optional Reason Phrase]
 [Header-Name]: [Header-Value]
 
 [Optional Body]
 ```
 
-* The parser tells the two apart by the first token of the first line: a Status-Line begins with `HTTP/`.
+* The parser tells the two apart by the first token of the first line: on a Status-Line it is an HTTP version or three digits. No method is three digits, so a line that is only `200` is a response.
+* **The version is optional and dropped** *(see Section 1.6.5)*: `200` and `HTTP/1.1 200` produce the same IR.
 * `[STATUS]` is three digits and becomes the integer `status`.
-* **The reason phrase is accepted and dropped.** `HTTP/1.1 200 OK` and `HTTP/1.1 200` produce the same IR. The phrase follows from the status and HTTP/2 does not send one, so the IR has no field for it.
+* **The reason phrase is accepted and dropped.** `HTTP/1.1 200 OK`, `HTTP/1.1 200` and `200 OK` produce the same IR. The phrase follows from the status and HTTP/2 does not send one, so the IR has no field for it.
 * A response has no `host`: the `Host` header is extracted only from a request.
 
 ## 1.5 End-to-End Examples
@@ -428,7 +429,6 @@ The Parse Stage will output the following IR JSON:
   "host": "api.example.internal",
   "method": "POST",
   "uri": "/v1/users/update",
-  "version": "HTTP/1.1",
   "headers": [
     { "name": "Authorization", "value": "Bearer abc123xyz" },
     { "name": "Content-Type", "value": "application/json" }
@@ -467,7 +467,6 @@ The Parse Stage will output the following IR JSON:
   "host": "api.example.com",
   "method": "GET",
   "uri": "/api/v1/search?q=term",
-  "version": "HTTP/1.1",
   "headers": [
     { "name": "Authorization", "value": "Bearer abc123xyz" }
   ]
@@ -494,7 +493,6 @@ The Parse Stage will output the following IR JSON. The reason phrase is dropped,
 {
   "schema-version": "1.0",
   "status": 404,
-  "version": "HTTP/1.1",
   "headers": [
     { "name": "Content-Type", "value": "application/json" },
     { "name": "Set-Cookie", "value": "session=abc123" },
@@ -559,12 +557,29 @@ This problem is now functionally complete and solved. Because `hydrate` natively
 The final, exact Canonical Identity Template is as follows:
 
 ```http
-{{ method | raw }} {{ uri | raw }} {{ version | raw }}
+{{ method | raw }} {{ uri | raw }}
 Host: {{ host | raw }}
 
 ```
 
 This simple 2-line template, when hydrated with an IR JSON context, will perfectly reconstruct any valid HTTP request ($Execute(Parse(r)) == r$) including dynamic headers, binary streams, and bodyless `GET` requests.
+
+### 1.6.5 Design Note: The HTTP Version
+
+Plain HTTP/1.x text ends its Request-Line and begins its Status-Line with a version, so a `.httpt` or `.httpt-r` file may write one. It is optional, and the IR has no field for it: the parser accepts a version and drops it.
+
+* **It belongs to the connection, not to the message.** Client and server settle the version between them when they connect. A template that says `HTTP/2` can be sent over HTTP/1.1, and the other way round.
+* **HTTP/2 and HTTP/3 messages carry no version at all.** Only `HTTP/1.0` and `HTTP/1.1` are ever written as text on the wire.
+* **Many clients neither take nor report it.** `fetch` gives no say over the version of a request and does not tell the version of a response, so a program that writes IRs from what such a client reports would have nothing true to put in a required field.
+* **It is the same kind of fact as the scheme and the port**, which are provided by the execution environment *(see Section 1.6.1)*. An execution adapter whose client can force a version may offer that as its own option.
+
+**What the parser accepts.** A version is a token of the form `HTTP/<digit>` or `HTTP/<digit>.<digit>`: `HTTP/1.0`, `HTTP/1.1`, `HTTP/2`, `HTTP/3`. The last two never appear on the wire, but tools print them (`HTTP/2 200`), and a pasted message should parse. The form is still checked:
+
+* `GET /path`, `GET /path HTTP/1.1` and `GET /path HTTP/2` produce the same IR.
+* `200`, `HTTP/1.1 200` and `HTTP/2 200 OK` produce the same IR.
+* A third token on a Request-Line that is not a version, as in `GET /my path` or `GET /path HTTPS/1.1`, is a syntax error. It is not dropped silently, because it is most often a space left in the URI.
+
+An IR written before this rule may still hold a `version`. A reader ignores it, as it ignores any field it does not know *(see Section 1.4.6)*.
 
 
 # 2. HTTP Template SDK

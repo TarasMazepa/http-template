@@ -60,7 +60,8 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 
 ### 6. Protocol & Request-Line Edge Cases
 
-* **HTTP Versions:** Validating `HTTP/1.1`, `HTTP/1.0`, and `HTTP/2.0` (as a string).
+* **HTTP Versions:** A version in a Request-Line or a Status-Line (`HTTP/1.0`, `HTTP/1.1`, `HTTP/2`, `HTTP/3`) is accepted and dropped, and so is its absence: the IR never has a `version`.
+* **Not a Version:** A third token on a Request-Line that is not of the form `HTTP/<digit>` or `HTTP/<digit>.<digit>` is a syntax error.
 * **Spacing:** Handling extra spaces between Method, URI, and Version.
 * **Special URIs:** Absolute URIs in the request line vs. relative paths.
 
@@ -73,7 +74,7 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 
 ### 8. Responses
 
-* **Status-Line:** A first line beginning with `HTTP/` makes the message a response: the IR has `status` (an integer) and no `method`, `uri` or `host`.
+* **Status-Line:** A first line whose first token is an HTTP version or three digits makes the message a response: the IR has `status` (an integer) and no `method`, `uri` or `host`.
 * **Reason Phrase:** `HTTP/1.1 404 Not Found` and `HTTP/1.1 404` produce the same IR; the phrase is dropped.
 * **Same Body Types:** `json`, `text`, `base64` and `provided` behave as they do for a request, and a response without a body omits `body`.
 * **Not Dispatched:** A test runner that executes IRs against an echo server skips response fixtures, and an execution adapter refuses a response IR.

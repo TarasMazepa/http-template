@@ -26,7 +26,6 @@ function createEchoServer() {
         method: req.method,
         host: req.headers.host || '',
         uri: req.url,
-        version: `HTTP/${req.httpVersion}`,
         headers: []
       };
 

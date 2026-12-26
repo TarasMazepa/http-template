@@ -1,0 +1,3 @@
+GET /api/items?page={{ page | raw }}
+Host: api.example.com
+Accept: application/json

@@ -23,7 +23,7 @@ This ledger maps our test fixtures to the 8 testing dimensions defined in the `r
 | `015-multi-headers` | 3. Header Hygiene | Preserving duplicate headers (e.g., `Set-Cookie`). | ✅ Implemented |
 | `016-empty-header` | 3. Header Hygiene | Headers with keys but no values. | ✅ Implemented |
 | **Phase 3: Protocol & JSON Quirks** | | | |
-| `017-http-2-protocol` | 6. Protocol Edge Cases | Request line parsing with `HTTP/2`. | 🚧 Planned |
+| `017-http-2-protocol` | 6. Protocol Edge Cases | Request line with `HTTP/2`: the version is dropped. | ✅ Implemented |
 | `018-bizarre-spacing` | 6. Protocol Edge Cases | Handling extra spaces in the request line. | 🚧 Planned |
 | `019-absolute-uri` | 6. Protocol Edge Cases | Handling absolute URIs in the request line. | 🚧 Planned |
 | `020-malformed-json` | 4. JSON Nuances | Fallback/error handling for invalid JSON bodies. | 🚧 Planned |
@@ -34,3 +34,7 @@ This ledger maps our test fixtures to the 8 testing dimensions defined in the `r
 | `024-response-base64` | 8. Responses | Binary body inline as Base64. | ✅ Implemented |
 | `025-response-provided` | 8. Responses | Response whose `provided` body is a zip, kept as a stream file. | ✅ Implemented |
 | `026-put-provided-binary` | 3. The Body | Request whose `provided` body is not valid UTF-8, executed byte for byte. | ✅ Implemented |
+| **Phase 5: The Optional Version** | | | |
+| `027-get-no-version` | 6. Protocol Edge Cases | Request line with no version. | ✅ Implemented |
+| `028-response-no-version` | 8. Responses | Status-Line that is only `201`. | ✅ Implemented |
+| `029-response-http-2` | 8. Responses | `HTTP/2 200`, as tools print it: the version is dropped. | ✅ Implemented |

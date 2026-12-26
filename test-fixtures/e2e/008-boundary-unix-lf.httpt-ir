@@ -3,7 +3,6 @@
   "method": "GET",
   "host": "example.com",
   "uri": "/search",
-  "version": "HTTP/1.1",
   "headers": [],
   "body": {
     "type": "text",

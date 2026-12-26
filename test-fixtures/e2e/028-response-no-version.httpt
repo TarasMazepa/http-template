@@ -1,0 +1,5 @@
+201
+Location: /api/items/{{ item-id | raw }}
+Content-Type: text/plain
+
+created

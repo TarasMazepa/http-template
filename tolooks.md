@@ -110,7 +110,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *`hydrate`'s return value*: [incubation.md](incubation.md) section 2.5.1 says `{ resolved, map, bodyStream }`; [incubation-js.md](incubation-js.md) says `{ resolvedStream, mapStream, bodyStream }`, and itself names both `ReadableStream` and `AsyncIterable` for the first two (see ToLook 2).
     - [ ] *`provided` in the IR*: the table in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) says `content` is omitted; fixture `006-post-provided.httpt-ir` and the specification have `"content": 0`.
     - [x] *Number of test dimensions*: the e2e readme said six and the matrix seven; both now list eight, with responses.
-    - [ ] *Maps that are off*: the hand-written `.httpt-map` files of `001-simple-get` and `002-post-json` don't match their templates (in `001` the first tag starts at character 21, the map says 20; the second is 20 characters long, the map says 19). Found 2026-12-25 by computing maps for the new fixtures; `003` and `004` agree with the computation. Nothing checks maps yet, since `hydrate` is a stub; **ToLook 7** is a check that doesn't need it.
+    - [ ] *Maps that are off*: the hand-written `.httpt-map` files of `001-simple-get` and `002-post-json` don't match their templates (in `001` the first tag starts at character 21, the map says 20; the second is 20 characters long, the map says 19). Found 2026-12-25 by computing maps for the new fixtures; `003` and `004` agree with the computation. `011-identity-template` has an empty map though its template has three tags. Nothing checks maps yet, since `hydrate` is a stub; **ToLook 7** is a check that doesn't need it.
     - [ ] *The newline that ends a body*: every fixture's `.httpt-r` ends its body with a newline that the IR's `content` leaves out. The specification doesn't say that a final newline is dropped, and a body that really ends with one can't be written.
     - [ ] *Executor names*: the specification's `execute` mentions `executeTarget`, the API reference and the code say `dispatch*`.
     - [ ] *`.httpt-r` and `.httpt-ir` as "flat text streams"* (section 1.4.2): the IR is JSON; the sentence means `.httpt-r`.
@@ -155,29 +155,19 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] Units: characters, UTF-16 units or bytes. A fixture with a non-ASCII value before a tag would settle it.
     - [ ] Fix the maps of `001-simple-get` and `002-post-json`, which this check will fail.
 
-- [ ] **8. Make the HTTP Version Optional, Accepted and Dropped**
+- [ ] **8. The HTTP Version Is Optional, Accepted and Dropped: What Is Left**
   - **Tags**: spec, ir
-  - **Idea**: Stop carrying the HTTP version through the pipeline. A `.httpt` or `.httpt-r` may still write it (`GET /path HTTP/1.1`), since that is what plain HTTP looks like, but it is optional there, and the IR has no `version`: the parser accepts it and drops it, as it does the reason phrase of a status line.
-  - **Context**: Raised 2026-12-25. The version came in with the first draft because the format is HTTP text and a Request-Line ends with one, and the IR copied every part of that line.
-    - *What the code does with it*: only `dispatchCurl` reads it, turning it into `--http1.0`, `--http1.1`, `--http2` or `--http3` (commit `be0a366`, 2026-05-05, changed a loose `includes('2')` match to exact strings). `dispatchFetch` ignores it, because `fetch` gives no say over the version. The echo server reports `HTTP/${req.httpVersion}`, which is the version of the connection it got, not the one the IR asked for.
-    - *What was planned and never written*: fixtures for `HTTP/1.0` and `HTTP/2.0` in the Request-Line (dimension 6, Protocol Quirks, in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md)).
+  - **Idea**: The version no longer travels through the pipeline. A `.httpt` or `.httpt-r` may write one, the parser checks its form and drops it, and the IR has no `version`. Two pieces of this are not done.
+  - **Context**: Decided and written 2026-12-25: [incubation.md](incubation.md) section 1.6.5 has the rule and the reasons. Before that the version was a required IR field, copied from the Request-Line in the first draft; only `dispatchCurl` read it (to pick `--http1.1`, `--http2` and so on), `dispatchFetch` could not, and the fixtures planned for it were never written.
   - **Investigation**:
-    - *Why it doesn't belong to the message*:
-      - The version is settled per connection, by negotiation between client and server (ALPN), not chosen per message. A template can ask for `HTTP/2` and be sent over 1.1.
-      - HTTP/2 and HTTP/3 have no version in the message at all.
-      - `fetch` neither takes a version for a request nor reports one for a response, so a recorder built on it has nothing true to write in a required `version`.
-      - It is the same kind of fact as the scheme and the port, which section 1.6.1 already keeps out of band.
-    - *Leaning*: forcing a version stays possible where the client can do it, as an option of the adapter (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag), beside the scheme.
-    - *Existing IR files stay valid*: a `version` left in one is a field the reader doesn't know, and is ignored (section 1.4.6, *Unknown fields*).
-    - *Decided* (2026-12-25): the version is fully optional in both lines.
-      - *The Request-Line* is `[METHOD] [PATH_AND_QUERY]`, with an optional version after it: `GET /path` and `GET /path HTTP/1.1` give the same IR.
-      - *The Status-Line* is `[STATUS]`, with an optional version before it and an optional phrase after it: `200`, `HTTP/1.1 200` and `HTTP/1.1 200 OK` give the same IR.
-      - *Telling the two apart*: a first line is a Status-Line when its first token begins with `HTTP/` or is three digits; otherwise it is a Request-Line. No method is three digits, so the rule is unambiguous.
-      - *A third token on a Request-Line must be a version*: anything else is a syntax error, not silently dropped. It is most likely a space left in the URI (`GET /my path`).
-    - [ ] *Which versions count* (a leaning): any token of the form `HTTP/<digit>` or `HTTP/<digit>.<digit>`, not `HTTP/1.1` alone. On the wire only `HTTP/1.0` and `HTTP/1.1` are ever written as text, but people paste what tools print, and `curl -v` and browser tools print `HTTP/2 200` and `HTTP/3 200` for messages that had no text form. Since the value is dropped, refusing those would only make pasted messages fail. The form is still checked, so `HTTP/abc` or `HTTPS/1.1` is an error.
-    - [ ] The identity template (section 1.6.4) loses `{{ version | raw }}`.
-    - [ ] `HttptMessage` in [js/packages/core/src/types.js](js/packages/core/src/types.js), `dispatchCurl`, the echo server's IR and the 22 fixture IRs.
-    - [ ] Dimension 6 of the fixtures becomes "a version, any version, is accepted and dropped; so is its absence".
+    - *Decided*:
+      - *Fully optional in both lines*: `GET /path` and `GET /path HTTP/1.1` give the same IR; so do `200`, `HTTP/1.1 200` and `HTTP/2 200 OK`.
+      - *Telling the lines apart*: a Status-Line's first token is a version or three digits.
+      - *Any well-formed version*: `HTTP/<digit>` or `HTTP/<digit>.<digit>`, so `HTTP/2 200` pasted from a tool parses, though HTTP/2 never writes it on the wire.
+      - *A third Request-Line token that is not a version is a syntax error*, not dropped: most often a space left in the URI.
+    - *Done*: sections 1.1.1, 1.2, 1.4.6, 1.4.7, 1.6.4 and 1.6.5; `version` removed from every fixture IR, the identity template, the types, `dispatchCurl` and the echo server; fixtures `017` (`HTTP/2` on a request), `027` (no version on a request), `028` (a Status-Line that is only `201`) and `029` (`HTTP/2 200`).
+    - [ ] *A fixture for the syntax error*: `GET /my path`. It needs a name for an error of the Parse Stage; Appendix A names only hydration and static-analysis errors.
+    - [ ] *Forcing a version where the client can* (a leaning): an option of the adapter, beside the scheme (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag). `dispatchCurl` lost the ability when it stopped reading `ir.version`; nothing used it.
 
 ## Related Documentation
 

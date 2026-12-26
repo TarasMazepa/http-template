@@ -14,7 +14,6 @@
  * The fields every IR has, whether it describes a request or a response.
  * @typedef {Object} HttptMessage
  * @property {string} schema-version - e.g., "1.0"
- * @property {string} version        - e.g., "HTTP/1.1", "HTTP/2"
  * @property {HttpHeader[]} headers  - The headers (for a request, without Host)
  * @property {HttptBody} [body]      - The optional payload
  */

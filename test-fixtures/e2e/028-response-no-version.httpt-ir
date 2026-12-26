@@ -1,0 +1,12 @@
+{
+  "schema-version": "1.0",
+  "status": 201,
+  "headers": [
+    { "name": "Location", "value": "/api/items/42" },
+    { "name": "Content-Type", "value": "text/plain" }
+  ],
+  "body": {
+    "type": "text",
+    "content": "created"
+  }
+}

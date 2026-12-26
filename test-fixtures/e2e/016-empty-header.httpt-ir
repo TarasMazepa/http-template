@@ -3,7 +3,6 @@
   "method": "GET",
   "host": "example.com",
   "uri": "/",
-  "version": "HTTP/1.1",
   "headers": [
     { "name": "X-Empty-Header", "value": "" },
     { "name": "X-Another-Empty", "value": "" }

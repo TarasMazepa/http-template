@@ -1,0 +1,9 @@
+{
+  "schema-version": "1.0",
+  "method": "GET",
+  "host": "api.example.com",
+  "uri": "/api/items?page=2",
+  "headers": [
+    { "name": "Accept", "value": "application/json" }
+  ]
+}
