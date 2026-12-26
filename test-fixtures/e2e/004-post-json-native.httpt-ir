@@ -3,7 +3,6 @@
   "method": "POST",
   "host": "api.example.com",
   "uri": "/json-native",
-  "version": "HTTP/1.1",
   "headers": [],
   "body": {
     "type": "json",

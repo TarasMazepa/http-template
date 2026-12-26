@@ -1,7 +1,6 @@
 {
   "schema-version": "1.0",
   "status": 204,
-  "version": "HTTP/1.1",
   "headers": [
     { "name": "ETag", "value": "\"v42\"" },
     { "name": "Set-Cookie", "value": "session=abc123" },

@@ -1,0 +1,12 @@
+{
+  "schema-version": "1.0",
+  "status": 200,
+  "headers": [
+    { "name": "content-type", "value": "text/plain" },
+    { "name": "x-request-id", "value": "req-7f3a" }
+  ],
+  "body": {
+    "type": "text",
+    "content": "ok"
+  }
+}

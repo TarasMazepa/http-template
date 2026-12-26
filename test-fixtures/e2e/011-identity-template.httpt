@@ -1,2 +1,2 @@
-{{ method | raw }} {{ uri | raw }} {{ version | raw }}
+{{ method | raw }} {{ uri | raw }}
 Host: {{ host | raw }}

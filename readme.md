@@ -47,7 +47,7 @@ Design points worth keeping:
 | [incubation-js.md](incubation-js.md) | Design of the JavaScript SDK's streaming `hydrate`. |
 | [pipeline-state-space.md](pipeline-state-space.md) | The input states the pipeline must handle; only the hydrate stage is filled in. |
 | [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) | What the fixtures cover and how a test runner must use them. |
-| [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) | Fixtures by dimension: 16 written, 4 planned. |
+| [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) | Fixtures by dimension: 26 written, 3 planned. |
 | [tolooks.md](tolooks.md) | Open questions and work to pick up. |
 
 ## Current state
@@ -55,7 +55,7 @@ Design points worth keeping:
 | Area | State |
 | --- | --- |
 | Specification | Written for requests and, since December 2026, for the IR of responses. Adapters that answer with a response, or capture one, are future work (section 3.1). |
-| Fixtures | 22 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
+| Fixtures | 26 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
 | JS `hydrate`, `parse`, `build`, `execute` | Stubs in [js/packages/core/](js/packages/core/). Two attempts at `hydrate` were closed and kept as ToLooks 2 and 3. |
 | JS `dispatchFetch`, `dispatchCurl` | Implemented and tested against the fixtures' IR files. |
 | CLI ([js/packages/cli/](js/packages/cli/)) | Skeleton: `emit` (IR → `curl`) works, `hydrate`, `parse` and `run` are stubs. |

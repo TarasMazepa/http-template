@@ -1,7 +1,6 @@
 {
   "schema-version": "1.0",
   "status": 200,
-  "version": "HTTP/1.1",
   "headers": [
     { "name": "Content-Type", "value": "application/zip" },
     { "name": "Content-Disposition", "value": "attachment; filename=\"export.zip\"" }

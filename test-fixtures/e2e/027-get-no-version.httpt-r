@@ -1,0 +1,3 @@
+GET /api/items?page=2
+Host: api.example.com
+Accept: application/json

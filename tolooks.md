@@ -110,7 +110,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *`hydrate`'s return value*: [incubation.md](incubation.md) section 2.5.1 says `{ resolved, map, bodyStream }`; [incubation-js.md](incubation-js.md) says `{ resolvedStream, mapStream, bodyStream }`, and itself names both `ReadableStream` and `AsyncIterable` for the first two (see ToLook 2).
     - [ ] *`provided` in the IR*: the table in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) says `content` is omitted; fixture `006-post-provided.httpt-ir` and the specification have `"content": 0`.
     - [x] *Number of test dimensions*: the e2e readme said six and the matrix seven; both now list eight, with responses.
-    - [ ] *Maps that are off*: the hand-written `.httpt-map` files of `001-simple-get` and `002-post-json` don't match their templates (in `001` the first tag starts at character 21, the map says 20; the second is 20 characters long, the map says 19). Found 2026-12-25 by computing maps for the new fixtures; `003` and `004` agree with the computation. Nothing checks maps yet, since `hydrate` is a stub; **ToLook 7** is a check that doesn't need it.
+    - [ ] *Maps that are off*: the hand-written `.httpt-map` files of `001-simple-get` and `002-post-json` don't match their templates (in `001` the first tag starts at character 21, the map says 20; the second is 20 characters long, the map says 19). Found 2026-12-25 by computing maps for the new fixtures; `003` and `004` agree with the computation. `011-identity-template` has an empty map though its template has three tags. Nothing checks maps yet, since `hydrate` is a stub; **ToLook 7** is a check that doesn't need it.
     - [ ] *The newline that ends a body*: every fixture's `.httpt-r` ends its body with a newline that the IR's `content` leaves out. The specification doesn't say that a final newline is dropped, and a body that really ends with one can't be written.
     - [ ] *Executor names*: the specification's `execute` mentions `executeTarget`, the API reference and the code say `dispatch*`.
     - [ ] *`.httpt-r` and `.httpt-ir` as "flat text streams"* (section 1.4.2): the IR is JSON; the sentence means `.httpt-r`.
@@ -154,6 +154,20 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] Line endings: are the offsets counted before or after `\r\n` is normalised (section 1.6.2)?
     - [ ] Units: characters, UTF-16 units or bytes. A fixture with a non-ASCII value before a tag would settle it.
     - [ ] Fix the maps of `001-simple-get` and `002-post-json`, which this check will fail.
+
+- [ ] **8. The HTTP Version Is Optional, Accepted and Dropped: What Is Left**
+  - **Tags**: spec, ir
+  - **Idea**: The version no longer travels through the pipeline. A `.httpt` or `.httpt-r` may write one, the parser checks its form and drops it, and the IR has no `version`. Two pieces of this are not done.
+  - **Context**: Decided and written 2026-12-25: [incubation.md](incubation.md) section 1.6.5 has the rule and the reasons. Before that the version was a required IR field, copied from the Request-Line in the first draft; only `dispatchCurl` read it (to pick `--http1.1`, `--http2` and so on), `dispatchFetch` could not, and the fixtures planned for it were never written.
+  - **Investigation**:
+    - *Decided*:
+      - *Fully optional in both lines*: `GET /path` and `GET /path HTTP/1.1` give the same IR; so do `200`, `HTTP/1.1 200` and `HTTP/2 200 OK`.
+      - *Telling the lines apart*: a Status-Line's first token is a version or three digits.
+      - *Any well-formed version*: `HTTP/<digit>` or `HTTP/<digit>.<digit>`, so `HTTP/2 200` pasted from a tool parses, though HTTP/2 never writes it on the wire.
+      - *A third Request-Line token that is not a version is a syntax error*, not dropped: most often a space left in the URI.
+    - *Done*: sections 1.1.1, 1.2, 1.4.6, 1.4.7, 1.6.4 and 1.6.5; `version` removed from every fixture IR, the identity template, the types, `dispatchCurl` and the echo server; fixtures `017` (`HTTP/2` on a request), `027` (no version on a request), `028` (a Status-Line that is only `201`) and `029` (`HTTP/2 200`).
+    - [ ] *A fixture for the syntax error*: `GET /my path`. It needs a name for an error of the Parse Stage; Appendix A names only hydration and static-analysis errors.
+    - [ ] *Forcing a version where the client can* (a leaning): an option of the adapter, beside the scheme (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag). `dispatchCurl` lost the ability when it stopped reading `ir.version`; nothing used it.
 
 ## Related Documentation
 

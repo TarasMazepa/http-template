@@ -54,8 +54,8 @@ describe('Test Utilities', () => {
   });
 
   it('isResponseIr tells a response from a request by its status', () => {
-    assert.strictEqual(isResponseIr({ status: 200, version: 'HTTP/1.1', headers: [] }), true);
-    assert.strictEqual(isResponseIr({ method: 'GET', host: '', uri: '/', version: 'HTTP/1.1', headers: [] }), false);
+    assert.strictEqual(isResponseIr({ status: 200, headers: [] }), true);
+    assert.strictEqual(isResponseIr({ method: 'GET', host: '', uri: '/', headers: [] }), false);
     assert.strictEqual(isResponseIr(null), false);
   });
 });
