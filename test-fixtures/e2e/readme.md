@@ -102,4 +102,4 @@ A complete test case consists of these files (the stream file only when the case
 
 ### Master Specification Rules (Hardened Logic)
 
-The test runner must strictly enforce the Stream Reference Validation and Orchestration rules defined in the core specification (`../../incubation.md` Sections 1.4.4 and 1.4.5).
+The test runner must strictly enforce the Stream Reference Validation and Orchestration rules defined in the core specification (`../../incubation.md` Sections 4.3 and 4.4).

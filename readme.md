@@ -43,7 +43,7 @@ Design points worth keeping:
 
 | Document | Content |
 | --- | --- |
-| [incubation.md](incubation.md) | The specification: template syntax, pipeline, IR schema, SDK API, design notes, future explorations. |
+| [incubation.md](incubation.md) | The specification, one chapter per format: overview, `.httpt`, `.httpt-r` and the map, `.httpt-ir` (chapter 4, the one to read for writing or reading IR files), examples, the SDK. |
 | [incubation-js.md](incubation-js.md) | Design of the JavaScript SDK's streaming `hydrate`. |
 | [httpt-ir.schema.json](httpt-ir.schema.json) | The shape of an `.httpt-ir` file as a JSON Schema, for checking IR files in any language. |
 | [pipeline-state-space.md](pipeline-state-space.md) | The input states the pipeline must handle; only the hydrate stage is filled in. |
@@ -55,7 +55,7 @@ Design points worth keeping:
 
 | Area | State |
 | --- | --- |
-| Specification | Written for requests and, since December 2026, for the IR of responses. Adapters that answer with a response, or capture one, are future work (section 3.1). |
+| Specification | Written for requests and, since December 2026, for the IR of responses. Adapters that answer with a response, or capture one, are future work (section 7.1). |
 | Fixtures | 28 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
 | JS `hydrate`, `parse`, `build`, `execute` | Stubs in [js/packages/core/](js/packages/core/). Two attempts at `hydrate` were closed and kept as ToLooks 2 and 3. |
 | IR schema | [httpt-ir.schema.json](httpt-ir.schema.json), checked against every fixture IR in CI. |
@@ -73,7 +73,7 @@ Not being worked on; kept so the project can be resumed.
 - **Finish the fixtures**, so an agent can implement `hydrate` and `parse` test-first. This is what stopped the project.
 - **A reference implementation** in JavaScript, then the same in other languages against the same fixtures.
 - **A CLI** that runs a template as `curl` runs a URL.
-- **Responses**: adapters that answer with a response IR or capture one, and mocking and asserting built on them (specification section 3.1).
+- **Responses**: adapters that answer with a response IR or capture one, and mocking and asserting built on them (specification section 7.1).
 - **More body formats**: `xml-*` and `yml-*` functions next to `json-*`.
 - **Archives of exchanges**: the IR is already used to keep recorded requests and responses. What an archive needs beyond one message (which response answers which request, when, what was removed, where large bodies are) is for now each recorder's own convention. Once one has settled in use, it could become a document of its own on top of the IR, and a server that lets agents search and read a large set of exchanges, for example over MCP (**ToLook 10**).
 
@@ -81,4 +81,4 @@ Not being worked on; kept so the project can be resumed.
 
 A neighbouring project wants to keep every HTTP request it makes and every response it gets, as files an agent can read with ordinary tools, to analyse how endpoints behave. The `.httpt-ir` format is close to what it needs, and it needs only the format: a recorder writes IR files directly, without `hydrate` or `parse`.
 
-The IR now covers responses (specification section 1.4.7). Where a recorder keeps the bytes of a large or binary body is left to the recorder, which names the file in a field of its own. A recorder marks the secrets it removed the same way, in fields of its own. So the IR is used as the format of an archive, while the specification describes one message and leaves the archive around it to the recorder. What is still open is code, mainly a function that captures an exchange as IR files, in **ToLook 4** in [tolooks.md](tolooks.md).
+The IR now covers responses (specification section 4.6). Where a recorder keeps the bytes of a large or binary body is left to the recorder, which names the file in a field of its own. A recorder marks the secrets it removed the same way, in fields of its own. So the IR is used as the format of an archive, while the specification describes one message and leaves the archive around it to the recorder. What is still open is code, mainly a function that captures an exchange as IR files, in **ToLook 4** in [tolooks.md](tolooks.md).
