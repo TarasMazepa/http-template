@@ -109,15 +109,16 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Idea**: Reconcile the contradictions between the specification, the JS design and the fixtures before anything is implemented against them.
   - **Context**: Found 2026-12-24 while writing the state of the project into [readme.md](readme.md). An agent implementing test-first would hit each of these.
   - **Investigation**:
-    - [ ] *`hydrate`'s return value*: [incubation.md](incubation.md) section 2.5.1 says `{ resolved, map, bodyStream }`; [incubation-js.md](incubation-js.md) says `{ resolvedStream, mapStream, bodyStream }`, and itself names both `ReadableStream` and `AsyncIterable` for the first two (see ToLook 2).
-    - [x] *Number of test dimensions*: the e2e readme said six and the matrix seven; both now list eight, with responses.
-    - [ ] *Maps that are off*: the hand-written `.httpt-map` files of `001-simple-get` and `002-post-json` don't match their templates (in `001` the first tag starts at character 21, the map says 20; the second is 20 characters long, the map says 19). Found 2026-12-25 by computing maps for the new fixtures; `003` and `004` agree with the computation. `011-identity-template` has an empty map though its template has three tags. Nothing checks maps yet, since `hydrate` is a stub; **ToLook 7** is a check that doesn't need it.
+    - *Fixed 2026-12-25*, each open to change:
+      - *`hydrate`'s return value*: section 2.5.1's `{ resolved, map, bodyStream }` is now said to be language-neutral, with the JavaScript names `{ resolvedStream, mapStream, bodyStream }` pointed to. [incubation-js.md](incubation-js.md) named two types for the first two; it now says `AsyncIterable` throughout, which is what its own reasoning section argues for.
+      - *Maps that were off*: `001-simple-get` and `002-post-json` were off by a character or two, and `011-identity-template` had an empty map for three tags. Recomputed from the files; **ToLook 7**'s check now guards them.
+      - *`014-body-junk.httpt-r`* had a `:httpt-body-type: text` line its template doesn't write and hydration doesn't add. Removed.
+      - *The newline that ends a body*: section 1.2 now says the file's last newline ends the file, not the body, and the parser drops exactly one; a body that ends with a newline is written with an empty line after it. This is what every fixture already did, and [test-fixtures/verify.js](test-fixtures/verify.js) now checks it.
+      - *Executor names*: `executeTarget` is gone; the facade calls one of the `dispatch*` adapters.
+      - *"Flat text streams"* (section 1.4.2) now names `.httpt-r` only.
     - [ ] *A pseudo-header in the template and a body in the data*: section 1.3.5 makes body text in a template alongside `data.body` a `BodyConflictError`, but says nothing of a template that has only `:httpt-body-type:` (say `text`) when `data.body` names another kind (say `json`). Hydration would write the pseudo-header twice. A leaning (2026-12-25): the same error, since the kind then has two sources. No fixture covers it.
-    - [ ] *The newline that ends a body*: every fixture's `.httpt-r` ends its body with a newline that the IR's `body.text` leaves out. The specification doesn't say that a final newline is dropped, and a body that really ends with one can't be written.
-    - [ ] *Executor names*: the specification's `execute` mentions `executeTarget`, the API reference and the code say `dispatch*`.
-    - [ ] *`.httpt-r` and `.httpt-ir` as "flat text streams"* (section 1.4.2): the IR is JSON; the sentence means `.httpt-r`.
+    - [ ] *A fixture for a body that ends with a newline*, written with an empty line after it, to pin the new rule from both sides.
     - [ ] *[pipeline-state-space.md](pipeline-state-space.md)* has vectors for the hydrate stage only; parse and dispatch are missing.
-
 
 - [ ] **6. A JSON Schema for `.httpt-ir`: What Is Left**
   - **Tags**: spec, ir
@@ -149,21 +150,16 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
 
 ---
 
-- [ ] **7. A Test That Checks `.httpt-map` Without `hydrate`**
+- [ ] **7. The Index Shift Map: What the Check Leaves Open**
   - **Tags**: fixtures, map
-  - **Idea**: Check every fixture's `.httpt-map` by reading its `.httpt` and `.httpt-r` side by side: outside the ranges the map lists, the two files must be identical, character for character. No `hydrate` is needed, so it can run in [test-fixtures/verify.js](test-fixtures/verify.js) today.
-  - **Context**: Raised 2026-12-25. Maps are written by hand and nothing checks them while `hydrate` is a stub; two are already wrong (**ToLook 5**, *Maps that are off*).
+  - **Idea**: Settle the questions about `.httpt-map` that the fixtures don't yet force an answer to.
+  - **Context**: Since 2026-12-25 [test-fixtures/verify.js](test-fixtures/verify.js) checks every fixture's map without `hydrate` (`mapProblem` in [js/packages/test-utils/index.js](js/packages/test-utils/index.js)): outside the map's entries `.httpt` and `.httpt-r` are identical, each entry covers exactly one tag or nothing, and no tag is left without an entry. The map also records text injected from `data.headers` and `data.body`, as an entry with `original-length` 0 at the place of injection (section 1.2), because the map is the output of the template and the data together; fixtures `009`, `010` and `011` gained those entries.
   - **Investigation**:
-    - *The check*: walk both files with the map's entries in order. Before the first entry, between entries and after the last, the text of `.httpt` and `.httpt-r` is equal and the two offsets advance together. At an entry, `.httpt` skips `original-length` and `.httpt-r` skips `hydrated-length`. Both files must end together.
-    - *Stricter, still cheap*: each skipped piece of `.httpt` is exactly one `{{ ... }}` tag, and no tag is left outside an entry.
-    - *Injected headers and bodies* (a leaning, 2026-12-25): the map is the output of the template and the data together, so it should record text that `data.headers` and `data.body` add, as an entry with `original-length` 0 at the place of injection. Then the check has no exception, and the map is right where it is wrong today: when headers are injected into a template that has a body of its own, every position in the body is shifted and nothing says so.
-      - [ ] Section 1.2 says an entry is made "whenever a tag is resolved"; it would say whenever the output departs from the source.
-      - [ ] Fixtures `009-dynamic-headers` and `010-dynamic-body` have an empty map today and would gain one entry each.
-      - [ ] A fixture with injected headers and a body in the template, which none covers.
-      - [ ] An error inside injected text maps back to the place of injection, though its cause is in the data. Is that enough, or should the entry say where it came from?
-    - [ ] Line endings: are the offsets counted before or after `\r\n` is normalised (section 1.6.2)?
-    - [ ] Units: characters, UTF-16 units or bytes. A fixture with a non-ASCII value before a tag would settle it.
-    - [ ] Fix the maps of `001-simple-get` and `002-post-json`, which this check will fail.
+    - [ ] A fixture with injected headers and a body in the template: the case where the old maps were silently wrong, since every position in the body shifts. None covers it.
+    - [ ] An error inside injected text maps back to the place of injection, though its cause is in the data. Is that enough, or should the entry say where it came from?
+    - [ ] Headers and a body injected together make two entries at the same `original-start` (as in `011`). One merged entry would say the same; two was chosen so each injection is one entry.
+    - [ ] Line endings: are the offsets counted before or after `\r\n` is normalised (section 1.6.2)? Every fixture uses `\n`.
+    - [ ] Units: characters, UTF-16 units or bytes. Every fixture is ASCII before its last tag; one with a non-ASCII value before a tag would settle it. The check counts UTF-16 units, as JavaScript strings do.
 
 - [ ] **8. The HTTP Version Is Optional, Accepted and Dropped: What Is Left**
   - **Tags**: spec, ir
@@ -178,6 +174,23 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - *Done*: sections 1.1.1, 1.2, 1.4.6, 1.4.7, 1.6.4 and 1.6.5; `version` removed from every fixture IR, the identity template, the types, `dispatchCurl` and the echo server; fixtures `017` (`HTTP/2` on a request), `027` (no version on a request), `028` (a Status-Line that is only `201`) and `029` (`HTTP/2 200`).
     - [ ] *A fixture for the syntax error*: `GET /my path`. It needs a name for an error of the Parse Stage; Appendix A names only hydration and static-analysis errors.
     - [ ] *Forcing a version where the client can* (a leaning): an option of the adapter, beside the scheme (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag). `dispatchCurl` lost the ability when it stopped reading `ir.version`; nothing used it.
+
+- [ ] **9. Split the Specification into One Document per Format**
+  - **Tags**: spec
+  - **Idea**: Break [incubation.md](incubation.md) into smaller files, so each format can be read alone: someone who only writes or reads `.httpt-ir` files shouldn't have to read about templating syntax, and the SDK's entry points shouldn't sit among the file formats.
+  - **Context**: Raised 2026-12-25 while reviewing the response IR. The file is organised by topic, so a format is spread around: the pseudo-header of `.httpt-r` lives in the IR chapter (1.4.2), `.httpt-map` has no section of its own, and chapter 2 specifies how a library's functions behave, which is another kind of document than a file format.
+  - **Investigation**:
+    - *A split to start from*, flat and kebab-case:
+      - `incubation.md` stays as the entry point: philosophy, the pipeline, shared definitions, links to the rest.
+      - `incubation-httpt.md`: 1.1.1, 1.1.2 and all of 1.3 (tags, escaping, header and body injection).
+      - `incubation-httpt-r.md`: the pseudo-header (1.4.2), line endings (1.6.2), the final newline, and `.httpt-map` with the source-mapping note (1.6.3).
+      - `incubation-httpt-ir.md`: 1.4.1 and 1.4.3 to 1.4.7, with the notes on the scheme (1.6.1) and the version (1.6.5).
+      - `incubation-examples.md`: 1.5, since every example crosses all the formats.
+      - `incubation-sdk.md`: chapter 2 and the error dictionary.
+    - *Move only, no rewording*: the pull request that splits should only move text, so it can be reviewed as a move. Rewording comes after, in the smaller files.
+    - [ ] *Section numbers*: [tolooks.md](tolooks.md), [readme.md](readme.md), the fixtures' readme and [incubation-js.md](incubation-js.md) cite numbers like 1.4.6. Either each file numbers itself and the citations are updated, or numbers are dropped and citations link to headings.
+    - [ ] *The pseudo-header spans three formats*: written in `.httpt`, carried by `.httpt-r`, consumed on the way to the IR. Define it once, in the `.httpt-r` file, and link to it from the other two.
+    - [ ] Whether [httpt-ir.schema.json](httpt-ir.schema.json) and `StreamDefinition` (shared by the IR and the data context) belong with the IR file or with the shared definitions.
 
 ## Related Documentation
 
