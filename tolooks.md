@@ -207,6 +207,12 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Idea**: Rebuild the specification around who reads it, starting from the part that is most settled: the formats. Each artifact gets a definition file a machine can check; then the prose is sorted into three documents.
   - **Context**: Raised 2026-12-26 while reading the regrouped specification. It reads unevenly because it switches, paragraph by paragraph, between telling a user how to use the thing, telling the story of how it works, and laying down rules for an implementer.
   - **Investigation**:
+    - *The framing* (2026-12-26): not five file formats, but two inputs and three contracts between stages, each with a saved form so it can be tested.
+      - *Inputs a person provides*: the template (`.httpt`, always written by someone) and the data (an object in a library call; `.data.json` for the CLI and for fixtures).
+      - *Runtime contracts*: `.httpt-r` (between `hydrate` and `parse`), the map (entries emitted while hydrating, read by the parser to point an error back at the template, then dropped), and the IR (between `parse` and `dispatch`). In the ideal case a user never sees them.
+      - *Why they have file forms*: fixtures, which are how an implementation in any language proves it keeps the contracts, and debugging with the CLI. So each needs a saved form that is exactly defined.
+      - *The map is a sequence of entries held in memory*; the JSON array of `.httpt-map` is its saved form. The definition that matters is one entry.
+      - *The IR is the exception*: also a format in its own right, written and read without the pipeline (a recorder, someone bringing their own HTTP client). Its part of `contracts.md` must stand alone.
     - *Nouns: one definition file per artifact*, in the notation that is standard for its kind.
       - [x] `.httpt-ir`: [httpt-ir.schema.json](httpt-ir.schema.json) (JSON Schema).
       - [x] `.httpt-map`: [httpt-map.schema.json](httpt-map.schema.json) (2026-12-26).
