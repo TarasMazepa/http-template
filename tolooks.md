@@ -155,6 +155,26 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] Units: characters, UTF-16 units or bytes. A fixture with a non-ASCII value before a tag would settle it.
     - [ ] Fix the maps of `001-simple-get` and `002-post-json`, which this check will fail.
 
+- [ ] **8. Make the HTTP Version Optional, Accepted and Dropped**
+  - **Tags**: spec, ir
+  - **Idea**: Stop carrying the HTTP version through the pipeline. A `.httpt` or `.httpt-r` may still write it (`GET /path HTTP/1.1`), since that is what plain HTTP looks like, but it is optional there, and the IR has no `version`: the parser accepts it and drops it, as it does the reason phrase of a status line.
+  - **Context**: Raised 2026-12-25. The version came in with the first draft because the format is HTTP text and a Request-Line ends with one, and the IR copied every part of that line.
+    - *What the code does with it*: only `dispatchCurl` reads it, turning it into `--http1.0`, `--http1.1`, `--http2` or `--http3` (commit `be0a366`, 2026-05-05, changed a loose `includes('2')` match to exact strings). `dispatchFetch` ignores it, because `fetch` gives no say over the version. The echo server reports `HTTP/${req.httpVersion}`, which is the version of the connection it got, not the one the IR asked for.
+    - *What was planned and never written*: fixtures for `HTTP/1.0` and `HTTP/2.0` in the Request-Line (dimension 6, Protocol Quirks, in [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md)).
+  - **Investigation**:
+    - *Why it doesn't belong to the message*:
+      - The version is settled per connection, by negotiation between client and server (ALPN), not chosen per message. A template can ask for `HTTP/2` and be sent over 1.1.
+      - HTTP/2 and HTTP/3 have no version in the message at all.
+      - `fetch` neither takes a version for a request nor reports one for a response, so a recorder built on it has nothing true to write in a required `version`.
+      - It is the same kind of fact as the scheme and the port, which section 1.6.1 already keeps out of band.
+    - *Leaning*: forcing a version stays possible where the client can do it, as an option of the adapter (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag), beside the scheme.
+    - *Existing IR files stay valid*: a `version` left in one is a field the reader doesn't know, and is ignored (section 1.4.6, *Unknown fields*).
+    - [ ] *The Status-Line*: a response is recognised today by a first token that begins with `HTTP/`. With the version optional, a line that is only `200` must be a response too: a first token of three digits. Decide whether to allow the bare form or keep `HTTP/…` required on a Status-Line only.
+    - [ ] *The Request-Line*: `GET /path` with two tokens. A URI has no spaces, so the third token is unambiguous when present. Decide whether a third token must look like `HTTP/<digits>` or anything is dropped.
+    - [ ] The identity template (section 1.6.4) loses `{{ version | raw }}`.
+    - [ ] `HttptMessage` in [js/packages/core/src/types.js](js/packages/core/src/types.js), `dispatchCurl`, the echo server's IR and the 22 fixture IRs.
+    - [ ] Dimension 6 of the fixtures becomes "a version, any version, is accepted and dropped; so is its absence".
+
 ## Related Documentation
 
 - [agents.md](agents.md) — Agent guidelines and ToLooks rules.
