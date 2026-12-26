@@ -75,9 +75,10 @@ Not being worked on; kept so the project can be resumed.
 - **A CLI** that runs a template as `curl` runs a URL.
 - **Responses**: adapters that answer with a response IR or capture one, and mocking and asserting built on them (specification section 3.1).
 - **More body formats**: `xml-*` and `yml-*` functions next to `json-*`.
+- **Archives of exchanges**: the IR is already used to keep recorded requests and responses. What an archive needs beyond one message (which response answers which request, when, what was removed, where large bodies are) is for now each recorder's own convention. Once one has settled in use, it could become a document of its own on top of the IR, and a server that lets agents search and read a large set of exchanges, for example over MCP (**ToLook 10**).
 
 ## Current need
 
 A neighbouring project wants to keep every HTTP request it makes and every response it gets, as files an agent can read with ordinary tools, to analyse how endpoints behave. The `.httpt-ir` format is close to what it needs, and it needs only the format: a recorder writes IR files directly, without `hydrate` or `parse`.
 
-The IR now covers responses (specification section 1.4.7). Where a recorder keeps the bytes of a large or binary body is left to the recorder, which names the file in a field of its own. A recorder marks the secrets it removed the same way, in fields of its own. So the format is ready for recording; what is still open is code, mainly a function that captures an exchange as IR files, in **ToLook 4** in [tolooks.md](tolooks.md).
+The IR now covers responses (specification section 1.4.7). Where a recorder keeps the bytes of a large or binary body is left to the recorder, which names the file in a field of its own. A recorder marks the secrets it removed the same way, in fields of its own. So the IR is used as the format of an archive, while the specification describes one message and leaves the archive around it to the recorder. What is still open is code, mainly a function that captures an exchange as IR files, in **ToLook 4** in [tolooks.md](tolooks.md).
