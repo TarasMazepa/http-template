@@ -159,6 +159,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] An error inside injected text maps back to the place of injection, though its cause is in the data. Is that enough, or should the entry say where it came from?
     - [ ] Headers and a body injected together make two entries at the same `original-start` (as in `011`). One merged entry would say the same; two was chosen so each injection is one entry.
     - [ ] Line endings: are the offsets counted before or after `\r\n` is normalised (section 3.2)? Every fixture uses `\n`.
+    - *Rejected 2026-12-26: an object at the file's root* (`{ "schema-version", "entries": [...] }`), so that fields could be added later. The map is produced as a stream of entries, one per departure, and a wrapping object works against that. The root stays a bare array.
+      - [ ] If a field for the whole map is ever needed (the unit of the offsets, a version), ways that keep it a stream: one entry per line (JSON Lines), which is also easier to read as a stream than a JSON array; or a first entry of another kind.
     - [ ] Units: characters, UTF-16 units or bytes. Every fixture is ASCII before its last tag; one with a non-ASCII value before a tag would settle it. The check counts UTF-16 units, as JavaScript strings do.
 
 - [ ] **8. The HTTP Version Is Optional, Accepted and Dropped: What Is Left**
