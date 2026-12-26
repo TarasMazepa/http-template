@@ -169,8 +169,11 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - It is the same kind of fact as the scheme and the port, which section 1.6.1 already keeps out of band.
     - *Leaning*: forcing a version stays possible where the client can do it, as an option of the adapter (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag), beside the scheme.
     - *Existing IR files stay valid*: a `version` left in one is a field the reader doesn't know, and is ignored (section 1.4.6, *Unknown fields*).
-    - [ ] *The Status-Line*: a response is recognised today by a first token that begins with `HTTP/`. With the version optional, a line that is only `200` must be a response too: a first token of three digits. Decide whether to allow the bare form or keep `HTTP/…` required on a Status-Line only.
-    - [ ] *The Request-Line*: `GET /path` with two tokens. A URI has no spaces, so the third token is unambiguous when present. Decide whether a third token must look like `HTTP/<digits>` or anything is dropped.
+    - *Decided* (2026-12-25): the version is fully optional in both lines.
+      - *The Request-Line* is `[METHOD] [PATH_AND_QUERY]`, with an optional version after it: `GET /path` and `GET /path HTTP/1.1` give the same IR.
+      - *The Status-Line* is `[STATUS]`, with an optional version before it and an optional phrase after it: `200`, `HTTP/1.1 200` and `HTTP/1.1 200 OK` give the same IR.
+      - *Telling the two apart*: a first line is a Status-Line when its first token begins with `HTTP/` or is three digits; otherwise it is a Request-Line. No method is three digits, so the rule is unambiguous.
+    - [ ] *A leaning, not decided*: a third token on a Request-Line must begin with `HTTP/`, and anything else is a syntax error, not silently dropped. It is most likely a space left in the URI.
     - [ ] The identity template (section 1.6.4) loses `{{ version | raw }}`.
     - [ ] `HttptMessage` in [js/packages/core/src/types.js](js/packages/core/src/types.js), `dispatchCurl`, the echo server's IR and the 22 fixture IRs.
     - [ ] Dimension 6 of the fixtures becomes "a version, any version, is accepted and dropped; so is its absence".
