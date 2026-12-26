@@ -82,12 +82,14 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
         - *The cost*: two recorders pick two names. If that matters one day, the field can be promoted with real use behind it; taking a field out later is harder.
         - *Advice the recorder can take from the dropped text*: a path relative to the IR file's folder that never leaves it (no leading `/`, no `..`); a name with an extension that fits the content type, so tools recognise the file; the file holds the body as the program holds it, so after content decoding, while the headers stay as received; small binary bodies can stay inline as `base64`.
         - *Fixtures*: the `<ir-file-name>-provided-stream-<index>` convention stays the only on-disk form the fixtures know.
-    - *Leanings* (2026-12-24, not decided):
-      - *Secrets taken out of a stored request* (demand 7): a recorded request carries real credentials, such as `Authorization: Bearer <token>`, and they must not be written to disk. The writer removes the secret and marks the header, so a reader knows the value is incomplete and a replay knows which value to supply: `{ "name": "Authorization", "value": "Bearer ", "redacted": "api-token" }`, where `api-token` is the name of the missing value.
-        - *Why not a template tag*: the other way is to write `Bearer {{ api-token | raw }}` in the value. But an IR is by definition what is left after every tag is resolved, so a file with tags in it is a template, not an IR, and readers would have to handle both.
-        - [ ] *Open*: secrets in a URL's query or in a body, which have no header object to mark.
-      - *So the change to the IR is two things*: `status` and the mark for a removed secret. Plus the rule that unknown fields are ignored.
+      - *No mark for a removed secret in the specification* (demand 7; decided 2026-12-25): a recorded request carries real credentials, such as `Authorization: Bearer <token>`, which must not be written to disk. How the writer shows that it took one out is its own business.
+        - *Why*: only a recorder removes secrets; `hydrate`, `parse` and `dispatch` would do nothing with a mark. The rule on unknown fields already covers header objects, so a recorder can add a field of its own there. And a mark on a header was a partial answer: a secret in a URL's query or in a body has no object to hang it on, so a recorder that handles all three keeps a list of what it removed in its own file anyway.
+        - *A redacted IR is an ordinary IR*: a message with another value in one place. The IR doesn't know why.
+        - *Rejected, for any recorder to know*: writing a template tag in the value (`Bearer {{ api-token | raw }}`). An IR is what is left after every tag is resolved, so a file with tags in it is a template, and readers would have to handle both.
+        - *The cost*: two recorders mark removals differently. The field can be promoted later, with real use behind it.
+      - *So the change to the IR for recording was*: `status`, and the rule that unknown fields are ignored. The format side of this ToLook is done; what is left is code (*Adapters this needs*, above).
     - *Left to the recorder, not the specification*:
+      - *Marking a removed secret*, in a header, a query or a body, and where a body's bytes are kept: fields of its own, as decided above.
       - *`text` is UTF-8*: a body in another charset goes to `base64` or a file.
       - *Pairing*: nothing in an IR links a response to its request. The recorder's exchange file or its folder does.
       - *Redirects and retries*: one logical call can be several exchanges (`redirect: "manual"` shows each hop), each a request and a response of its own.
@@ -97,7 +99,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - [x] The two statements: section 1.4.1 (the message as the program holds it, with no direction) and the `json` type in 1.4.6 (the parsed value).
       - [x] A status line with a phrase: fixtures `022` (`404 Not Found`) and `024` (`200 OK`).
       - [x] Bodies in files left to the recorder: one paragraph at the end of section 1.4.6. Fixtures `025` (a response with a `provided` zip) and `026` (a binary `provided` request body, sent through `fetch` and `curl` in the tests) use the stream-file convention.
-      - [ ] The mark for a removed secret, once the query and body cases are settled.
+      - [x] The mark for a removed secret: left to the recorder, nothing to write.
       - [x] `HttptIR` in [js/packages/core/src/types.js](js/packages/core/src/types.js) is a request or a response; `dispatchFetch` and `dispatchCurl` refuse a response IR.
       - [ ] Capturing: a function from a client's request and response objects to IRs. The first code a recorder needs.
     - **Related**: **ToLook 6** (a schema that checks these shapes).
@@ -128,7 +130,6 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [x] The schema for `1.0`: [httpt-ir.schema.json](httpt-ir.schema.json) (2026-12-25), draft 2020-12, at the repository's root. [js/packages/test-utils/test/schema.test.js](js/packages/test-utils/test/schema.test.js) runs every fixture IR through it with `ajv`, and checks that it refuses 23 malformed shapes and accepts unknown fields.
       - *Choices made while writing it*, each open to change: `schema-version` must be `"1.0"`; a request requires `method`, `host` and `uri`; `status` is an integer from 100 to 999; a header requires `name` (not empty) and `value` (may be empty); `provided` is a whole number from 0.
       - *Its `$id`* is the raw GitHub URL of the file on `main`. It resolves today; a project domain would be a better home if there is one.
-    - [ ] Extend it as ToLook 4's remaining field is decided (the mark for a removed secret).
     - [ ] A stricter copy that refuses unknown fields, for those who want typos caught; or a documented way to derive one.
     - *The body is one key per kind* (decided 2026-12-25, replacing `{ "type", "content" }`): `{ "text": "..." }`, `{ "json": ... }`, `{ "base64": "..." }` or `{ "provided": 0 }`, exactly one.
       - *Why*: `content` was a string, any JSON, or an integer depending on `type`, and for `provided` it wasn't the body at all but a pointer to it. Now each key has one type and says what it holds.
