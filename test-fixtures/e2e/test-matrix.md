@@ -49,3 +49,4 @@ This ledger maps our test fixtures to the 8 testing dimensions defined in the `r
 | `036-error-reserved-parameter` | 1. Templating | `TemplateSyntaxError`: a tag that reads `headers` or `body`. | ✅ Implemented |
 | **Phase 9: Nested Values** | | | |
 | `035-nested-parameter` | 1. Templating | Paths with dots into nested objects and a list. | ✅ Implemented |
+| `037-error-missing-value` | 1. Templating | `MissingArgumentError`: a path to a place past the end of a list. | ✅ Implemented |

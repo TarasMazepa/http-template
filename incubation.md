@@ -109,6 +109,7 @@ To apply multiple transformations, chain them using the pipe operator (`|`). Fun
 
 * Parameters refer to keys in the data context (e.g., `user-id`). A name starts with a letter and continues with letters, digits, `-` and `_`.
 * A parameter may be a path into a nested value, written with dots: `{{ user.address.city | raw }}` reads `data["user"]["address"]["city"]`. A number is a place in a list, counted from 0: `{{ user.tags.0 | url }}`. A key that itself contains a dot cannot be named.
+* **A path that leads to no value is an error.** When the data has no value at a tag's path, at any depth, the hydrator throws a `MissingArgumentError` (see Appendix A): `{{ user-id | raw }}` with no `user-id`, `{{ user.name | raw }}` when `user` has no `name` or is not an object, `{{ user.tags.1 | url }}` when the list has one item. Nothing is ever hydrated as empty text in place of a missing value. A key that is present with the value `null` is not missing.
 * A tag cannot read `headers` or `body`, alone or as the start of a path. Those two keys of the data are reserved and injected whole *(see Sections 2.6 and 2.7)*; a tag that names one is a `TemplateSyntaxError`.
 * A tag has at least one function, stays on one line, and may be written without the spaces: `{{user-id|url}}`.
 * A `}}` outside a tag is ordinary text, so a JSON body may end with `}}`. A `{{` always opens a tag *(see Section 2.4.4)*.
@@ -674,6 +675,8 @@ Developers can enforce a strict "Data Contract" by providing an array of expecte
   * **The first name is checked strictly.** The two errors above compare first names: `user` for `user.id`. These are the top-level keys of the data, which is what a caller passes.
   * **The rest of a path is checked only when the contract spells paths out, and only warns.** An expected entry may itself be a path (`"user.id"`). For a first name that the contract lists with paths, a path the template uses and the contract does not list, or one the contract lists and the template never uses, is a *warning*: it is returned, not thrown. A first name listed alone (`"user"`) asks for no check below it.
 
+Static analysis sees the template and the contract, never the data, so it cannot know how long a list will be or what an object will hold; that is why a nested mismatch only warns. The data itself is checked at hydration, strictly: a path that leads to no value there is a `MissingArgumentError` at any depth *(see Section 2.3)*.
+
 `verifyContract` returns the list of warnings, empty when there are none. Given a template with `{{ user.id | url }}` and `{{ user.tags.0 | url }}`:
 
 | Expected contract | Result |
@@ -788,5 +791,5 @@ If you are interested in building out execution clients, contributing to the par
 * **`BodyConflictError`**: Thrown during the Hydration stage when `data.body` is provided but the source `.httpt` template also describes a body of its own: it contains non-whitespace characters after its double-newline boundary, or a `:httpt-body-type:` pseudo-header.
 * **`HttpSyntaxError`**: Thrown during the Parse stage when the hydrated `.httpt-r` text is not well formed by the grammar in [httpt-r.abnf](httpt-r.abnf): for example a Request-Line with a space in its target or an absolute URI as its target, a header line without a colon, or an unknown `:httpt-body-type`. It points back to the position in the source `.httpt` through the Index Shift Map.
 * **`TemplateSyntaxError`**: Thrown during static analysis, and by the Hydration stage when it meets the same fault, when the `.httpt` text is not well formed by the grammar in [httpt.abnf](httpt.abnf) (e.g., unclosed brackets, unrecognized functions, illegally nested tags), indicating the exact line and character index of the error.
-* **`MissingArgumentError`**: Thrown during static analysis when the template requires a variable that is not provided in the expected contract.
+* **`MissingArgumentError`**: Thrown during static analysis when the template requires a variable that is not provided in the expected contract, and during the Hydration stage when the data has no value at a tag's path, at any depth (a key that is absent, a step into something that is not an object or a list, a place past the end of a list).
 * **`UnexpectedArgumentError`**: Thrown during static analysis when the expected contract provides a variable that the template never uses.
