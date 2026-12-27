@@ -363,6 +363,19 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - *As a pseudo-header* it would make the template name code that has to exist wherever the template runs, so the template stops being portable.
     - **Related**: **ToLook 13**, **ToLook 14**.
 
+- [ ] **16. A First Version That Stops at the IR**
+  - **Tags**: spec, ir, js-sdk
+  - **Idea**: The first version of the library could do `hydrate` and `parse` only, and hand the caller the finished IR. The caller sends it with whatever client they like. A thought, raised 2026-12-27; nothing is decided.
+  - **Context**: The owner's words: "initial version of http-template could just give the user materialized httpt-ir or similar so they can call whatever client they want?" It follows from the note that stages pass a body along as a stream and buffering happens once, just before sending.
+  - **Investigation**:
+    - *What it leaves out*: every adapter, and with them every question about one client (whether `fetch` can stream, what curl buffers, retries). Those are most of the per-language work that is not shared.
+    - *What stays*: the part that fixtures already pin down in full, template and data in, IR out, so an implementation can be called complete by the fixtures alone.
+    - *It suits recording as well* (**ToLook 4**): a project that only wants to keep or compare messages never needs to send one.
+    - [ ] *What the caller still has to do by hand*: join scheme, `host` and `uri` into a URL (the scheme is not in the IR), and turn the body into what their client takes (`text` as it is, `json` written out, `base64` decoded, `provided` read from the stream). Small, but the same few lines for everyone; they could be shown in the guide, or offered as helpers that send nothing.
+    - [ ] *"Materialized"*: with no stream in the data the IR is one self-contained JSON value. With a stream the caller gets the IR and a stream beside it; whether there is also a call that reads the stream in and returns an IR with a `base64` or `text` body is open.
+    - [ ] *The adapters already in `js/packages/core`* (`dispatch.js`) would become a companion, or examples, and not part of the first version.
+    - **Related**: **ToLook 4**, **ToLook 11**, **ToLook 12**.
+
 ## Related Documentation
 
 - [agents.md](agents.md) — Agent guidelines and ToLooks rules.
