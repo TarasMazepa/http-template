@@ -282,6 +282,10 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Context**: Raised 2026-12-26 while tabling raw blocks. Jinja, Liquid and Twig all have a `default` filter written this way, so it is the familiar form.
   - **Investigation**:
     - *Not to be built yet* (2026-12-26): recorded as an idea only. It is the costlier of the two ideas raised that day: arguments, escape sequences and a change to contract checking. Every feature of the templating layer is written again in every language, so one that is hard to implement waits for a real need.
+    - *A cheaper variant, `or-nothing`* (raised 2026-12-26): `{{ term | or-nothing | url }}` hydrates a missing value as empty text in place of the `MissingArgumentError`. It is `default('')` without the cost: no arguments and no escape sequences, only one more function name.
+      - [ ] *Empty text is only sometimes what "optional" means.* It suits a query value (`?q=`) or part of a path. It does not remove the thing around it: a header stays as `X-Trace:` with an empty value, a query parameter stays as `q=`, and `"name": {{ name | or-nothing | json-value }}` hydrates to broken JSON. Leaving a whole line or key out needs a condition, which the templating layer does not have on purpose.
+      - *Optional headers are already covered*: a header that is sometimes there goes in `data.headers` and is injected only when given (section 2.6).
+      - [ ] *It shares three questions with `default`*: it must be followed by a function that escapes, it makes the parameter optional for contract verification, and "missing" needs its definition.
     - [ ] *It brings function arguments into the grammar*, which [httpt.abnf](httpt.abnf) leaves out today because no built-in takes any.
     - [ ] *String literals then need escape sequences*: a default of any length will hold both kinds of quote sooner or later. Backslash escapes as in JSON and Jinja (`\'`, `\"`, `\\`, `\n`, `\t`) are the known form.
     - [ ] *What a default may be*: a string only, or any JSON literal (`default(42)`, `default(true)`, `default(null)`), which `json-value` needs to produce anything but a quoted string.
