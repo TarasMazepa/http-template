@@ -129,7 +129,7 @@ Designed to allow precise control over JSON structure without breaking syntax. S
 
 * **json-value Mechanism** / Serializes / the parameter into its JSON representation (e.g., boolean `true`, list `[1,2]`, object `{"k":"v"}`). If the variable is a string, it includes the surrounding quotes. If it is a boolean or number, it remains unquoted (`{{ obj | json-value }}`).
 * **json-string Mechanism** / Escapes / internal characters only (e.g., newlines, tabs, and internal double quotes `"` becomes `\"`). It does not wrap the output in quotes, allowing it to be concatenated inside a larger string (`{{ bio | json-string }}`).
-* **json-key Mechanism** / Escapes / a string specifically for use as a JSON property key (`{{ name | json-key }}`).
+* **json-key Mechanism** / Escapes / a string specifically for use as a JSON property key (`{{ name | json-key }}`). In JSON a key is a string, so `json-key` escapes exactly as `json-string` does and, like it, adds no quotes. It exists to say what is meant; an implementation may write it as another name for the same function.
 
 #### 2.4.3 Streaming Transformations
 These functions are 'Streaming Transformations' that operate on the `StreamDefinition` context. They instruct the execution engine how to resolve a stream into a payload.
