@@ -66,7 +66,8 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 * **HTTP Versions:** A version in a Request-Line or a Status-Line (`HTTP/1.0`, `HTTP/1.1`, `HTTP/2`, `HTTP/3`) is accepted and dropped, and so is its absence: the IR never has a `version`.
 * **Not a Version:** A third token on a Request-Line that is not of the form `HTTP/<digit>` or `HTTP/<digit>.<digit>` is a syntax error.
 * **Spacing:** Handling extra spaces between Method, URI, and Version.
-* **Special URIs:** Absolute URIs in the request line vs. relative paths.
+* **Special URIs:** The request target is a path that starts with `/` (or `*`). An absolute URI in the request line is an `HttpSyntaxError`.
+* **A Space in the Target:** A value hydrated with `raw` that brings a space into the request target makes a third token that is not a version: an `HttpSyntaxError`.
 
 ### 7. Dynamic Injection & Hydration Mechanics
 
@@ -94,6 +95,7 @@ A complete test case consists of these files (the stream file only when the case
 * `*.httpt-r` : The hydrated request (resolved).
 * `*.httpt-ir` : Expected Intermediate Representation (IR).
 * `*.httpt-map` : Index Shift Map.
+* `*.error.json` : In place of the `.httpt-ir`, for a case that must fail: the `name` of the error and the `stage` that throws it. With `"stage": "hydrate"` the case has no `.httpt-r` and no map. With `"stage": "parse"` hydration succeeds, so the case has both, and its `.httpt-r` is a text the grammar refuses.
 
 ### Workflow & Hydration Signature
 

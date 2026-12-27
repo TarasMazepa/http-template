@@ -174,7 +174,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *Any well-formed version*: `HTTP/<digit>` or `HTTP/<digit>.<digit>`, so `HTTP/2 200` pasted from a tool parses, though HTTP/2 never writes it on the wire.
       - *A third Request-Line token that is not a version is a syntax error*, not dropped: most often a space left in the URI.
     - *Done*: sections 2.1, 1.2, 4.5, 4.6, 2.8 and 4.8; `version` removed from every fixture IR, the identity template, the types, `dispatchCurl` and the echo server; fixtures `017` (`HTTP/2` on a request), `027` (no version on a request), `028` (a Status-Line that is only `201`) and `029` (`HTTP/2 200`).
-    - [ ] *A fixture for the syntax error*: `GET /my path`. It needs a name for an error of the Parse Stage; Appendix A names only hydration and static-analysis errors.
+    - [x] *A fixture for the syntax error*: `032-error-space-in-target`, an `HttpSyntaxError` of the parse stage (2026-12-26).
     - [ ] *Forcing a version where the client can* (a leaning): an option of the adapter, beside the scheme (`dispatchCurl(ir, scheme, { httpVersion })`, a CLI flag). `dispatchCurl` lost the ability when it stopped reading `ir.version`; nothing used it.
 
 - [ ] **9. The Specification Grouped by Format: Rewording Left to Do**
@@ -217,9 +217,18 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - [x] `.httpt-ir`: [httpt-ir.schema.json](httpt-ir.schema.json) (JSON Schema).
       - [x] `.httpt-map`: [httpt-map.schema.json](httpt-map.schema.json) (2026-12-26).
       - [x] `.data.json`: [httpt-data.schema.json](httpt-data.schema.json) (2026-12-26). It takes `StreamDefinition` and the header shape from the IR schema, so they are defined once. All three are run against every fixture by the tests in [js/packages/test-utils/test/](js/packages/test-utils/test/).
-      - [ ] `.httpt-r`: a grammar in ABNF, the notation the HTTP RFCs use: a Request-Line or a Status-Line, headers, the pseudo-header, the blank line, the body.
+      - [x] `.httpt-r`: [httpt-r.abnf](httpt-r.abnf) (2026-12-26), in ABNF, the notation the HTTP RFCs use. It ends with the five rules a grammar can't state. `resolvedProblem` in [js/packages/test-utils/index.js](js/packages/test-utils/index.js) follows it by hand, and [test-fixtures/verify.js](test-fixtures/verify.js) runs it over every fixture.
+        - *Choices the grammar forced*, each open to change:
+          - [ ] *Spaces in the first line*: one or more between tokens, none at the start or end. Planned fixture `018-bizarre-spacing` is about this.
+          - [ ] *Header names* are HTTP tokens, with an optional leading colon for a pseudo-header; no space before the colon.
+          - [ ] *Header values*: any visible characters and UTF-8, with the spaces and tabs around them not part of the value; may be empty.
+          - [ ] *Body type values* are lower case (`json`, not `JSON`), while the name `:httpt-body-type` is matched without regard to case.
+          - [ ] *Line endings*: `\n` or `\r\n`, each line by itself, so a file may mix them.
+          - *The request target* (decided 2026-12-26) is a path that starts with `/`, or `*`. An absolute URI is a syntax error: section 4.7 already rejected it as a way to carry the scheme, and passed through it would silently override the scheme and host in `dispatchFetch`, which builds the URL with `new URL(ir.uri, ...)`. Fixture `019-absolute-uri`.
+          - [ ] *`HttpSyntaxError`* is the name given to the parser's error for a text the grammar refuses (Appendix A). Chosen while writing the fixtures; open to a better name.
+        - [ ] The checker is written by hand from the grammar, not generated from it, so the two can drift. A parser generated from the ABNF would close that.
       - [ ] `.httpt`: a grammar in ABNF: text with `{{ parameter | function }}` tags, the function names, escaping a tag. Expected to force decisions the prose never made (which characters a parameter name may have, whether the spaces inside a tag are required, how escaping meets everything else); each becomes a question or a ToLook.
-      - [ ] A way to check the fixtures against the two grammars in CI.
+      - [ ] A way to check the fixtures against the `.httpt` grammar in CI, as `resolvedProblem` does for `.httpt-r`.
       - [ ] As each definition lands, take the matching prose out of [incubation.md](incubation.md).
     - *Verbs: the transformations between artifacts* stay prose, since a grammar can't say "drop the final newline" or "the map must fit both texts": `hydrate` (template and data to `.httpt-r` and a map), `parse` (`.httpt-r` to an IR), `dispatch` (an IR to a request).
     - *Then three documents*, replacing [incubation.md](incubation.md):
@@ -229,6 +238,29 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *Rule IDs*: give each rule in `contracts.md` a short ID and have each fixture name the rules it tests, so the test matrix becomes "rule to fixtures" and shows which rules have no fixture. That is the input an agent needs to implement test-first in any language.
     - *Not a move*: many paragraphs mix all three kinds and must be pulled apart, so it can't be checked line by line as the regrouping was. One pull request per step.
     - **Related**: **ToLook 9** (rewording inside the current file; this replaces most of it), **ToLook 6**.
+
+- [ ] **12. Move the Tests and Fixture Tooling to TypeScript on Bun**
+  - **Tags**: js-sdk, fixtures
+  - **Idea**: Rewrite the JavaScript tests and the fixture tooling in TypeScript, run by Bun, with `dax-sh` where a script shells out. The owner has had great success with this setup in other projects, and it is already this repository's rule for scripts ([docs/seeded/scripting/readme.md](docs/seeded/scripting/readme.md)).
+  - **Context**: Raised 2026-12-26. Today everything under [js/](js/) and [test-fixtures/verify.js](test-fixtures/verify.js) is CommonJS, run by `node --test` with `node:assert`, and typed only through JSDoc comments. CI installs Node 24 and runs `npm ci` and `npm test`.
+  - **Investigation**:
+    - *What would move*:
+      - The fixture tooling: [test-fixtures/verify.js](test-fixtures/verify.js) and the helpers in [js/packages/test-utils/index.js](js/packages/test-utils/index.js) (the fixture loader, the echo server, `mapProblem`, `resolvedProblem`).
+      - The tests in `js/packages/*/test/`, from `node:test` to `bun test`.
+      - The schema checks, which use `ajv`.
+    - *What it buys*: real types for the IR, the map and `StreamDefinition`, checked where they are used, in place of JSDoc; one tool that runs TypeScript, tests and scripts with no build step; the fixture generators written during this work as throwaway Bun scripts could be kept beside the fixtures.
+    - *Decided 2026-12-26*:
+      - *What a user installs is always plain JavaScript.* A package published as TypeScript can't be used everywhere: a browser doesn't run it, and Node refuses to strip types from files inside `node_modules`. TypeScript is for the tests and the tooling; if the library's source ever becomes TypeScript, it is compiled to JavaScript, with type declarations, when published.
+      - *The core runs anywhere*: browser, Node, Bun, Deno. It uses web-standard APIs only (`fetch`, `ReadableStream`, `Uint8Array`, `atob`). Anything tied to one runtime is a companion beside it, never a requirement: `@httpt/cli` with `dispatchCurl` (it spawns a process) is the first.
+      - *Order*: the fixture tooling first, then the tests, the library last if at all. TypeScript on Bun with `dax-sh` is much easier to review.
+    - [x] `dispatchFetch` decoded a Base64 body with Node's `Buffer`; it now uses `atob` and a `Uint8Array` (2026-12-26).
+    - [ ] *The core is CommonJS* (`require`, `module.exports`), which a browser can't load without a bundler. ES modules are the form that runs everywhere.
+    - [ ] *The `NativeStream` type* in [js/packages/core/src/types.js](js/packages/core/src/types.js) names `node:stream` and `Buffer`; the core's own type should name only web-standard ones, with the Node ones accepted by a companion.
+    - [ ] *Proving "runs anywhere"*: the main suite is TypeScript on Bun. The same fixtures should also be run through the shipped JavaScript on Node, as a thin second check, and later in a browser. Fixtures are how any implementation on any runtime proves itself.
+    - [ ] *`dax-sh` fits where a test shells out*: `dispatchCurl` spawns `curl` with `node:child_process`. That is library code and stays; `dax-sh` is for the scripts and tests around it.
+    - [ ] *CI*: `oven-sh/setup-bun` in place of, or beside, `setup-node`; `bun install` and `bun test`.
+    - [ ] *Types from the schemas* (**ToLook 6**): with TypeScript in place, generate the IR's types from [httpt-ir.schema.json](httpt-ir.schema.json) instead of writing them by hand.
+    - **Related**: **ToLook 6**, **ToLook 11**.
 
 ## Related Documentation
 

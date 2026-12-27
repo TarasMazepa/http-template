@@ -38,6 +38,8 @@ describe('httpt-ir.schema.json', () => {
     'a response with a host': () => ({ ...response(), host: 'api.example.com' }),
     'a request without a host': () => { const ir = request(); delete ir.host; return ir; },
     'a request without a uri': () => { const ir = request(); delete ir.uri; return ir; },
+    'a uri that is an absolute URI': () => ({ ...request(), uri: 'https://api.example.com/v1' }),
+    'a uri that does not start with a slash': () => ({ ...request(), uri: 'api/v1' }),
     'a status that is a string': () => ({ ...response(), status: '200' }),
     'a status that is not a whole number': () => ({ ...response(), status: 200.5 }),
     'a status of two digits': () => ({ ...response(), status: 99 }),

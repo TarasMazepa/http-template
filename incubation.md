@@ -66,11 +66,13 @@ The execution of an .httpt file consists of three stages: Hydrate, Parse, and Ex
   * **Performance:** Achieves O(1) memory overhead since it does not build intermediate data structures for the template logic.
   * **Source Mapping:** The Index Shift Map is generated effortlessly on the fly during this single pass by tracking the integer differences between a `read-cursor` and a `write-cursor` whenever the output departs from the source. That happens in two cases, and each makes one entry: a `{{ parameter | function-name }}` tag is resolved (`original-length` is the tag's length), or text is injected from `data.headers` or `data.body` *(see Sections 2.6 and 2.7)* (`original-length` is `0`, at the place of injection; headers and a body make an entry each). Outside the entries, `.httpt` and `.httpt-r` are identical, character for character.
 * **Parse Stage Mechanism (Parser)** / Deconstructs / the hydrated `.httpt-r` string or stream using a fast parser designed for a strict subset of HTTP.
-  * **Separation of Head and Body:** The parser scans the hydrated string or stream strictly for the first double newline (`\r\n\r\n` or `\n\n`). Everything before is the Head; everything after is the Body. *(See Design Note: Line Endings in Section 7.2 for rationale).* If the parser reaches the End of File (EOF) before encountering a double newline, it must gracefully finalize the Head state and assume the request has no body.
+  * **Separation of Head and Body:** The parser scans the hydrated string or stream strictly for the first double newline (`\r\n\r\n` or `\n\n`). Everything before is the Head; everything after is the Body. *(See Design Note: Line Endings in Section 3.2 for rationale).* If the parser reaches the End of File (EOF) before encountering a double newline, it must gracefully finalize the Head state and assume the request has no body.
   * **The Final Newline:** A text file ends with a newline, and that last newline ends the file, not the body. If the text after the boundary ends with a line ending, the parser drops exactly one, so a `.httpt-r` whose last line is `hello` has the body `hello`. A body that really ends with a newline is written with an empty line after it. This matters for a `text` body; in a `json` or `base64` body, surrounding whitespace carries no meaning.
   * **Head Parsing:** The Request Line and Headers are parsed using fast, string splitting. The Request Line is split by spaces, and headers are split by the first colon (`:`).
   * **Request or Response:** The first line decides which message the text is. If its first token is an HTTP version or is three digits, it is a Status-Line and the result is a response; otherwise it is a Request-Line and the result is a request. *(See Section 4.6).*
   * **The HTTP Version:** A version on either line is optional. The parser checks its form, `HTTP/<digit>` or `HTTP/<digit>.<digit>`, and drops it. A third token on a Request-Line that is not a version is a syntax error. *(See Section 4.8).*
+  * **The Request Target:** The target on a Request-Line is a path that starts with `/`, with an optional query (or `*`, as in `OPTIONS *`). An absolute URI such as `https://api.example.com/v1` is a syntax error: the scheme is given out of band and the host by the `Host` header *(see Section 4.7)*, so it would give each a second source.
+  * **Malformed Text:** A hydrated text that does not fit the grammar in [httpt-r.abnf](httpt-r.abnf) makes the parser throw an `HttpSyntaxError` (see Appendix A).
   * **O(1) Body Handoff:** The parser stops reading exactly at the double newline boundary. The unread remainder of the stream (the Body) is handed off directly to the downstream execution client without being buffered or mapped into memory.
   * **Error Handling:** Syntax errors (like malformed headers) caught during this string splitting must still query the **Index Shift Map** to point the error back to the exact character index in the user's original `.httpt` file.
 * **Execute Stage Mechanism** / Hands off / the fully resolved request to the execution client (e.g., `fetch`, `curl`) if the parsed request is valid.
@@ -267,6 +269,8 @@ This simple 2-line template, when hydrated with an IR JSON context, will perfect
 
 ## 3. The Resolved Template (.httpt-r) and the Index Shift Map (.httpt-map)
 
+The text of a `.httpt-r` file is defined by the grammar in [httpt-r.abnf](httpt-r.abnf), written in ABNF, the notation the HTTP RFCs use. The grammar says which texts are well formed; what the parser makes of one is in Sections 1.2, 3.1 and 4.6.
+
 ### 3.1 Bridging the Representation Gap
 
 Because a hydrated `.httpt-r` file is a flat text stream, the parser needs a mechanism to determine the body type without content-sniffing. This is handled via the `:httpt-body-type` pseudo-header:
@@ -340,7 +344,7 @@ The same shape is published as a machine-readable JSON Schema (draft 2020-12) in
 * *A request only:*
   * **`host`**: The extracted target host/authority for the request (e.g., `"api.example.internal"`). Note: The Parse Stage should extract the `Host` header (or `:authority` pseudo-header) to populate this root field.
   * **`method`**: The HTTP method (e.g., `GET`, `POST`).
-  * **`uri`**: The exact target path and query string (e.g., `/api/v1/search?q=term`).
+  * **`uri`**: The exact target path and query string (e.g., `/api/v1/search?q=term`). It starts with `/` (or is `*`); it is never an absolute URI.
 * *A response only:*
   * **`status`**: The status code, as an integer (e.g., `200`, `404`).
 * **`headers`**: An array of key-value objects. An array is used instead of a standard JSON dictionary to safely preserve multiple headers with the exact same name without data loss.
@@ -762,6 +766,7 @@ If you are interested in building out execution clients, contributing to the par
 ## Appendix A: Error Dictionary
 
 * **`BodyConflictError`**: Thrown during the Hydration stage when `data.body` is provided but the source `.httpt` template also describes a body of its own: it contains non-whitespace characters after its double-newline boundary, or a `:httpt-body-type:` pseudo-header.
+* **`HttpSyntaxError`**: Thrown during the Parse stage when the hydrated `.httpt-r` text is not well formed by the grammar in [httpt-r.abnf](httpt-r.abnf): for example a Request-Line with a space in its target or an absolute URI as its target, a header line without a colon, or an unknown `:httpt-body-type`. It points back to the position in the source `.httpt` through the Index Shift Map.
 * **`TemplateSyntaxError`**: Thrown during static analysis when the `.httpt` syntax is malformed (e.g., unclosed brackets, unrecognized functions, illegally nested tags), indicating the exact line and character index of the error.
 * **`MissingArgumentError`**: Thrown during static analysis when the template requires a variable that is not provided in the expected contract.
 * **`UnexpectedArgumentError`**: Thrown during static analysis when the expected contract provides a variable that the template never uses.

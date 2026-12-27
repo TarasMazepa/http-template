@@ -1,0 +1,82 @@
+; The resolved template (.httpt-r): the text that hydration produces and the parser reads.
+;
+; Notation: ABNF (RFC 5234), with %s"..." for case-sensitive strings (RFC 7405).
+; Core rules used from RFC 5234: ALPHA, DIGIT, SP, HTAB, CR, LF, VCHAR, OCTET.
+;
+; A grammar says which texts are well formed. What the parser makes of one (which IR it
+; produces) is in the specification, incubation.md; the rules a grammar cannot state are
+; listed at the end of this file.
+
+resolved        = start-line *( eol header-line ) [ eol [ eol body ] ]
+                ; The head is the start-line and the header lines. The first empty line ends it,
+                ; and everything after that line is the body. A text may also end with the head:
+                ; with no line ending at all, or with one and no empty line.
+
+; ---- The first line ----
+
+start-line      = status-line / request-line
+                ; It is a status-line when its first token is a version or three digits.
+                ; Otherwise it is a request-line.
+
+request-line    = method 1*SP request-target [ 1*SP http-version ]
+status-line     = [ http-version 1*SP ] status-code [ 1*SP reason-phrase ]
+
+method          = token
+                ; Not three digits: such a first token makes the line a status-line.
+request-target  = origin-form / asterisk-form
+origin-form     = "/" *( VCHAR / obs-text )
+                ; A path and an optional query, as in /api/v1/search?q=term. No spaces.
+                ; An absolute URI (https://host/path) does not fit: the scheme is given out of
+                ; band and the host by the Host header, so it would give each a second source.
+asterisk-form   = "*"
+                ; As in "OPTIONS *".
+status-code     = 3DIGIT
+reason-phrase   = *( HTAB / SP / VCHAR / obs-text )
+                ; Accepted and dropped.
+http-version    = %s"HTTP/" DIGIT [ "." DIGIT ]
+                ; Optional on both lines; accepted and dropped. HTTP/1.0, HTTP/1.1, HTTP/2, HTTP/3.
+
+; ---- Header lines ----
+
+header-line     = body-type-line / field-line
+
+field-line      = field-name ":" OWS [ field-value ] OWS
+field-name      = [ ":" ] token
+                ; A leading colon marks a pseudo-header.
+field-value     = field-char [ *( SP / HTAB / field-char ) field-char ]
+                ; May be absent, as in "X-Empty-Header:". Has no line ending inside it, and
+                ; the spaces and tabs around it are not part of it.
+field-char      = VCHAR / obs-text
+
+body-type-line  = ":httpt-body-type" ":" OWS body-type OWS
+                ; The name is matched without regard to case. At most one such line.
+body-type       = %s"text" / %s"json" / %s"base64" / %s"provided"
+                ; Without this line the body is text.
+
+; ---- The body ----
+
+body            = *OCTET
+                ; For text and json: UTF-8. For base64: Base64 text. For provided: nothing that
+                ; counts, since the bytes are handed over separately.
+
+; ---- Small pieces ----
+
+eol             = LF / CR LF
+                ; Either, line by line. See the design note on line endings.
+OWS             = *( SP / HTAB )
+token           = 1*tchar
+tchar           = "!" / "#" / "$" / "%" / "&" / "'" / "*" / "+" / "-" / "." / "^" / "_" / "`" / "|" / "~" / DIGIT / ALPHA
+                ; The token of HTTP (RFC 9110, section 5.6.2).
+obs-text        = %x80-FF
+                ; Bytes of UTF-8 characters outside ASCII.
+
+; ---- What this grammar cannot state ----
+;
+; 1. request-line or status-line. A first line such as "200" fits both rules as written;
+;    the comment on start-line decides: a first token of three digits is a status code.
+; 2. A third token on a request-line must be an http-version. "GET /my path" does not fit
+;    request-line, and is a syntax error, not a target followed by something to drop.
+; 3. body-type-line appears at most once, and a line named :httpt-body-type must fit it:
+;    as written, field-line would also accept that name with any value.
+; 4. The final line ending of a body ends the file, not the body: the parser drops exactly one.
+; 5. A json body must parse as JSON, and a base64 body must be Base64.

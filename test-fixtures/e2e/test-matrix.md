@@ -25,7 +25,7 @@ This ledger maps our test fixtures to the 8 testing dimensions defined in the `r
 | **Phase 3: Protocol & JSON Quirks** | | | |
 | `017-http-2-protocol` | 6. Protocol Edge Cases | Request line with `HTTP/2`: the version is dropped. | ✅ Implemented |
 | `018-bizarre-spacing` | 6. Protocol Edge Cases | Handling extra spaces in the request line. | 🚧 Planned |
-| `019-absolute-uri` | 6. Protocol Edge Cases | Handling absolute URIs in the request line. | 🚧 Planned |
+| `019-absolute-uri` | 6. Protocol Edge Cases | `HttpSyntaxError`: an absolute URI as the request target. | ✅ Implemented |
 | `020-malformed-json` | 4. JSON Nuances | Fallback/error handling for invalid JSON bodies. | 🚧 Planned |
 | **Phase 4: Responses** | | | |
 | `021-response-json` | 8. Responses | Status-Line without a phrase, JSON body. | ✅ Implemented |
@@ -41,3 +41,5 @@ This ledger maps our test fixtures to the 8 testing dimensions defined in the `r
 | **Phase 6: Conflicts Between Template and Data** | | | |
 | `030-error-body-type-conflict` | 7. Dynamic Injection | `BodyConflictError`: the template says `text`, `data.body` is `json`. | ✅ Implemented |
 | `031-error-body-type-same` | 7. Dynamic Injection | `BodyConflictError` even when both say `json`. | ✅ Implemented |
+| **Phase 7: Malformed Hydrated Text** | | | |
+| `032-error-space-in-target` | 6. Protocol Edge Cases | `HttpSyntaxError`: a `raw` value brings a space into the request target. | ✅ Implemented |

@@ -1,0 +1,2 @@
+GET /api/items/{{ item-name | raw }}
+Host: api.example.com
