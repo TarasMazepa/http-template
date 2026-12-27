@@ -1,0 +1,3 @@
+GET /api/items
+Host: api.example.com
+X-First-Header: {{ headers.0.value | raw }}

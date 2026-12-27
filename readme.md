@@ -53,7 +53,7 @@ Design points worth keeping:
 | [httpt-r.abnf](httpt-r.abnf) | The definition of an `.httpt-r` file, as an ABNF grammar. |
 | [pipeline-state-space.md](pipeline-state-space.md) | The input states the pipeline must handle; only the hydrate stage is filled in. |
 | [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) | What the fixtures cover and how a test runner must use them. |
-| [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) | Fixtures by dimension: 32 written, 2 planned. |
+| [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) | Fixtures by dimension: 34 written, 2 planned. |
 | [tolooks.md](tolooks.md) | Open questions and work to pick up. |
 
 ## Current state
@@ -61,7 +61,7 @@ Design points worth keeping:
 | Area | State |
 | --- | --- |
 | Specification | Written for requests and, since December 2026, for the IR of responses. Adapters that answer with a response, or capture one, are future work (section 7.1). |
-| Fixtures | 32 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
+| Fixtures | 34 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
 | JS `hydrate`, `parse`, `build`, `execute` | Stubs in [js/packages/core/](js/packages/core/). Two attempts at `hydrate` were closed and kept as ToLooks 2 and 3. |
 | Definition files | JSON Schemas for `.httpt-ir`, `.httpt-map` and `.data.json`, and ABNF grammars for `.httpt` and `.httpt-r`, each checked against every fixture in CI. Every artifact now has one (**ToLook 11**). |
 | JS `dispatchFetch`, `dispatchCurl` | Implemented and tested against the fixtures' IR files. |

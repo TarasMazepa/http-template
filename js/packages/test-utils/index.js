@@ -200,9 +200,11 @@ function resolvedProblem(text) {
  */
 function templateTags(text) {
   const NAME = '[A-Za-z][A-Za-z0-9_-]*';
+  const PATH = `${NAME}(?:\\.(?:${NAME}|[0-9]+))*`;
+  const RESERVED = ['headers', 'body'];
   const LITERAL = `'[^'\\r\\n]*'|"[^"\\r\\n]*"`;
   const FUNCTION = 'raw|url|json-value|json-string|json-key|stream-as-base64|stream-as-utf8|stream-as-is';
-  const TAG = new RegExp(`\\{\\{[ \\t]*(${NAME}|${LITERAL})((?:[ \\t]*\\|[ \\t]*(?:${FUNCTION})(?![A-Za-z0-9_-]))+)[ \\t]*\\}\\}`, 'y');
+  const TAG = new RegExp(`\\{\\{[ \\t]*(${PATH}|${LITERAL})((?:[ \\t]*\\|[ \\t]*(?:${FUNCTION})(?![A-Za-z0-9_-]))+)[ \\t]*\\}\\}`, 'y');
   const tags = [];
   const where = (index) => `line ${text.slice(0, index).split('\n').length}, index ${index}`;
   let i = 0;
@@ -216,6 +218,9 @@ function templateTags(text) {
       return { tags, problem: `${where(open)}: not a tag: ${JSON.stringify(line.slice(0, 60))}` };
     }
     const literal = /^['"]/.test(m[1]);
+    if (!literal && RESERVED.includes(m[1].split('.')[0])) {
+      return { tags, problem: `${where(open)}: a tag cannot read "${m[1].split('.')[0]}": that key of the data is injected whole` };
+    }
     tags.push({
       start: open,
       length: m[0].length,

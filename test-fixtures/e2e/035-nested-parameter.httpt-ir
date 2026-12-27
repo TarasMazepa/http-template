@@ -1,0 +1,7 @@
+{
+  "schema-version": "1.0",
+  "method": "GET",
+  "host": "api.example.com",
+  "uri": "/api/users/42/tags/first%20tag",
+  "headers": []
+}

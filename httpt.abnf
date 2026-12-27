@@ -21,10 +21,16 @@ tag             = "{{" OWS parameter 1*( OWS "|" OWS function-name ) OWS "}}"
                 ; and is a syntax error. Functions apply from left to right. The spaces are
                 ; optional, so {{user-id|url}} is the same tag. A tag stays on one line.
 
-parameter       = name / string-literal
+parameter       = path / string-literal
 
+path            = name *( "." ( name / index ) )
+                ; A value of the data. One name is a key at the top: user-id. Each dot goes one
+                ; level in: user.address.city is data["user"]["address"]["city"], and
+                ; user.tags.0 is the first item of the list data["user"]["tags"].
 name            = ALPHA *( ALPHA / DIGIT / "-" / "_" )
-                ; A key of the data: user-id, userId, user_id.
+                ; A key: user-id, userId, user_id.
+index           = 1*DIGIT
+                ; A place in a list, counted from 0.
 
 string-literal  = "'" *single-quoted-char "'" / DQUOTE *double-quoted-char DQUOTE
                 ; Text used as it is, in place of a value from the data: {{ '{{' | raw }}.
@@ -50,6 +56,8 @@ obs-text        = %x80-FF
 ;
 ; 1. "{{" always opens a tag. Text that needs a literal "{{" writes it as {{ '{{' | raw }},
 ;    or takes the text that holds it from the data.
-; 2. A name must be a key of the data, and the value must suit the function: the stream-*
+; 2. The first name of a path is not "headers" or "body". Those two keys of the data are
+;    injected whole (dynamic header and body injection), and a tag does not read them.
+; 3. A path must lead to a value in the data, and the value must suit the function: the stream-*
 ;    functions take a StreamDefinition, and so on. That is checked against the data.
-; 3. The hydrated text must be well formed by httpt-r.abnf.
+; 4. The hydrated text must be well formed by httpt-r.abnf.

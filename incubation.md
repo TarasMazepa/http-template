@@ -108,6 +108,8 @@ To apply multiple transformations, chain them using the pipe operator (`|`). Fun
 `{{ parameter | function-one | function-two(arg-one, arg-two) }}`
 
 * Parameters refer to keys in the data context (e.g., `user-id`). A name starts with a letter and continues with letters, digits, `-` and `_`.
+* A parameter may be a path into a nested value, written with dots: `{{ user.address.city | raw }}` reads `data["user"]["address"]["city"]`. A number is a place in a list, counted from 0: `{{ user.tags.0 | url }}`. A key that itself contains a dot cannot be named.
+* A tag cannot read `headers` or `body`, alone or as the start of a path. Those two keys of the data are reserved and injected whole *(see Sections 2.6 and 2.7)*; a tag that names one is a `TemplateSyntaxError`.
 * A tag has at least one function, stays on one line, and may be written without the spaces: `{{user-id|url}}`.
 * A `}}` outside a tag is ordinary text, so a JSON body may end with `}}`. A `{{` always opens a tag *(see Section 2.4.4)*.
 * No built-in function takes arguments yet, so the grammar has no form for them; the chained example above shows the intended shape.

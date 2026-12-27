@@ -89,6 +89,12 @@ describe('Test Utilities', () => {
     ]);
   });
 
+  it('templateTags reads paths into nested values', () => {
+    const { tags, problem } = templateTags('{{ user.address.city | raw }} {{ user.tags.0 | url }} {{ headers-count | raw }}');
+    assert.strictEqual(problem, null);
+    assert.deepStrictEqual(tags.map((t) => t.parameter), ['user.address.city', 'user.tags.0', 'headers-count']);
+  });
+
   it('templateTags reads string literals', () => {
     const literal = templateTags(`{{ '{{' | raw }} and {{ "it's }}" | raw }}`);
     assert.strictEqual(literal.problem, null);
@@ -103,6 +109,13 @@ describe('Test Utilities', () => {
       'GET /{{ user-id | rawish }}': /not a tag/,
       'GET /{{ user-id | RAW }}': /not a tag/,
       'GET /{{ 1st | raw }}': /not a tag/,
+      'GET /{{ 0.id | raw }}': /not a tag/,
+      'GET /{{ user..id | raw }}': /not a tag/,
+      'GET /{{ user. | raw }}': /not a tag/,
+      'GET /{{ .user | raw }}': /not a tag/,
+      'X: {{ headers | raw }}': /cannot read "headers"/,
+      'X: {{ headers.0.value | raw }}': /cannot read "headers"/,
+      'X: {{ body.json.id | raw }}': /cannot read "body"/,
       'GET /{{ user id | raw }}': /not a tag/,
       'GET /{{ user-id\n| raw }}': /not a tag/,
       'GET /{{ {{ a | raw }} | raw }}': /not a tag/,
