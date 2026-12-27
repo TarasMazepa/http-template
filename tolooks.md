@@ -286,6 +286,21 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *"Missing" needs a definition*: the key is absent, or also when its value is `null` or an empty string (Jinja and Liquid differ here).
     - **Related**: **ToLook 11**.
 
+- [ ] **14. Comments in a Template**
+  - **Tags**: spec, templating
+  - **Idea**: A way to write a note in a template that does not reach the hydrated text.
+  - **Context**: Raised 2026-12-26 by the owner as `{{ | comment('Here is a nice comment about this json') }}`. Plain HTTP has no comments, and JSON bodies have none either, so the templating layer is the only place for one.
+  - **Investigation**:
+    - *Two forms*:
+      - `{{ | comment('...') }}`: a tag without a parameter, as proposed. It needs function arguments in the grammar (**ToLook 13** needs them too).
+      - `{{ '...' | comment }}`: a string literal sent to a function that outputs nothing. It fits [httpt.abnf](httpt.abnf) as it is; only the name `comment` joins the list of functions.
+    - *Rejected*: Jinja's `{# ... #}`, for the reason `{% raw %}` was: a second opener that needs its own escape.
+    - [ ] *A comment on a line of its own leaves an empty line*, and in the head an empty line ends the headers. Mustache has the rule to borrow: a tag that outputs nothing and stands alone on its line takes the whole line with it, line ending included.
+    - [ ] *The map*: a comment makes an entry with a `hydrated-length` of 0, covering the tag and, when it stood alone, its line ending.
+    - [ ] *Quotes inside a comment* need the escape sequences of **ToLook 13**, or the other kind of quote around the text.
+    - [ ] *One line*: a tag stays on one line today, so a long comment is several tags.
+    - **Related**: **ToLook 11**, **ToLook 13**.
+
 ## Related Documentation
 
 - [agents.md](agents.md) — Agent guidelines and ToLooks rules.
