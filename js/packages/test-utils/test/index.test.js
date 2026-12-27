@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const { binarizeIr, normalizeForEchoServer, isResponseIr, mapProblem, resolvedProblem } = require('../index.js');
+const { binarizeIr, normalizeForEchoServer, isResponseIr, mapProblem, resolvedProblem, templateTags } = require('../index.js');
 
 describe('Test Utilities', () => {
   it('binarizeIr text conversion', () => {
@@ -76,6 +76,54 @@ describe('Test Utilities', () => {
     assert.match(mapProblem(template, resolved, map.slice(1)), /a tag before it has no entry/);
     assert.match(mapProblem(template, resolved, []), /a tag after the last entry has no entry/);
     assert.match(mapProblem('plain\n', 'other\n', []), /differs/);
+  });
+
+  it('templateTags finds the tags of a well-formed template', () => {
+    const text = 'GET /users/{{ user-id | url }}\nHost: {{host|raw}}\n\n{"a":{"b":"{{ name | json-string | raw }}"}}\n';
+    const { tags, problem } = templateTags(text);
+    assert.strictEqual(problem, null);
+    assert.deepStrictEqual(tags.map((t) => [text.substr(t.start, t.length), t.parameter, t.functions]), [
+      ['{{ user-id | url }}', 'user-id', ['url']],
+      ['{{host|raw}}', 'host', ['raw']],
+      ['{{ name | json-string | raw }}', 'name', ['json-string', 'raw']],
+    ]);
+  });
+
+  it('templateTags reads paths into nested values', () => {
+    const { tags, problem } = templateTags('{{ user.address.city | raw }} {{ user.tags.0 | url }} {{ headers-count | raw }}');
+    assert.strictEqual(problem, null);
+    assert.deepStrictEqual(tags.map((t) => t.parameter), ['user.address.city', 'user.tags.0', 'headers-count']);
+  });
+
+  it('templateTags reads string literals', () => {
+    const literal = templateTags(`{{ '{{' | raw }} and {{ "it's }}" | raw }}`);
+    assert.strictEqual(literal.problem, null);
+    assert.deepStrictEqual(literal.tags.map((t) => [t.parameter, t.literal]), [['{{', true], ["it's }}", true]]);
+  });
+
+  it('templateTags refuses malformed templates', () => {
+    const bad = {
+      'GET /{{ user-id | raw': /not a tag/,
+      'GET /{{ user-id }}': /not a tag/,
+      'GET /{{ user-id | shout }}': /not a tag/,
+      'GET /{{ user-id | rawish }}': /not a tag/,
+      'GET /{{ user-id | RAW }}': /not a tag/,
+      'GET /{{ 1st | raw }}': /not a tag/,
+      'GET /{{ 0.id | raw }}': /not a tag/,
+      'GET /{{ user..id | raw }}': /not a tag/,
+      'GET /{{ user. | raw }}': /not a tag/,
+      'GET /{{ .user | raw }}': /not a tag/,
+      'X: {{ headers | raw }}': /cannot read "headers"/,
+      'X: {{ headers.0.value | raw }}': /cannot read "headers"/,
+      'X: {{ body.json.id | raw }}': /cannot read "body"/,
+      'GET /{{ user id | raw }}': /not a tag/,
+      'GET /{{ user-id\n| raw }}': /not a tag/,
+      'GET /{{ {{ a | raw }} | raw }}': /not a tag/,
+      'GET /{{ a | url(1) }}': /not a tag/,
+      'x {{- raw -}} y {{- endraw -}}': /not a tag/,
+      'a\nb {{ }}': /^line 2, index 4/,
+    };
+    for (const [text, expected] of Object.entries(bad)) assert.match(templateTags(text).problem ?? 'no problem found', expected, JSON.stringify(text));
   });
 
   it('resolvedProblem accepts well-formed resolved templates', () => {

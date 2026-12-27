@@ -227,8 +227,25 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
           - *The request target* (decided 2026-12-26) is a path that starts with `/`, or `*`. An absolute URI is a syntax error: section 4.7 already rejected it as a way to carry the scheme, and passed through it would silently override the scheme and host in `dispatchFetch`, which builds the URL with `new URL(ir.uri, ...)`. Fixture `019-absolute-uri`.
           - [ ] *`HttpSyntaxError`* is the name given to the parser's error for a text the grammar refuses (Appendix A). Chosen while writing the fixtures; open to a better name.
         - [ ] The checker is written by hand from the grammar, not generated from it, so the two can drift. A parser generated from the ABNF would close that.
-      - [ ] `.httpt`: a grammar in ABNF: text with `{{ parameter | function }}` tags, the function names, escaping a tag. Expected to force decisions the prose never made (which characters a parameter name may have, whether the spaces inside a tag are required, how escaping meets everything else); each becomes a question or a ToLook.
-      - [ ] A way to check the fixtures against the `.httpt` grammar in CI, as `resolvedProblem` does for `.httpt-r`.
+      - [x] `.httpt`: [httpt.abnf](httpt.abnf) (2026-12-26), in ABNF. It covers the templating layer only (where the tags are and how one is written), since a template need not look like an HTTP message: any part may come from a tag. `templateTags` in [js/packages/test-utils/index.js](js/packages/test-utils/index.js) follows it, and [test-fixtures/verify.js](test-fixtures/verify.js) runs it over every fixture template and checks that the tags it finds are exactly the entries of the map with an `original-length` above 0. Error fixtures `033-error-unclosed-tag` and `034-error-unknown-function`.
+        - *Choices the grammar forced*, each open to change:
+          - *A parameter* (decided 2026-12-26) is a path: names joined by dots, each going one level into the data, where a number is a place in a list (`user.tags.0`). A name starts with a letter and continues with letters, digits, `-` and `_`. A tag cannot read `headers` or `body`, alone or as the start of a path, since those keys are injected whole: a `TemplateSyntaxError`. Fixtures `035-nested-parameter` and `036-error-reserved-parameter`.
+          - *Contract verification* (decided 2026-12-26, section 6.2.2): first names are compared strictly and a mismatch is an error, as before. An expected entry may itself be a path; for a first name listed with paths, a nested mismatch is a warning, returned and not thrown. `verifyContract` returns the list of warnings. Not implemented, and no fixtures yet.
+          - *A missing value at hydration* (decided 2026-12-26): a path that leads to no value in the data is a `MissingArgumentError` from the hydrator, at any depth. The spec had named that error for static analysis only and said nothing of the data. A key present with `null` is not missing. Fixture `037-error-missing-value`.
+          - [ ] *What each function does with `null`*, an object or a list (`raw` of an object, `url` of `null`) is not specified.
+          - *A key that contains a dot stays a limit* (decided 2026-12-26): reaching it would need quoting inside a path (`a.'a.b'.b`), too much grammar for a rare case.
+          - [ ] *Spaces inside a tag* are optional (`{{user-id|url}}`), spaces and tabs only: a tag stays on one line.
+          - [ ] *At least one function*: `{{ user-id }}` is a syntax error, following "`raw` is mandatory for all direct injections".
+          - [ ] *The function names are listed in the grammar*, lower case only, so an unknown function is a syntax error and a new built-in changes the grammar.
+          - [ ] *No function arguments*: section 2.3 shows `function-two(arg-one, arg-two)`, but no built-in takes any, so the grammar has no form for them until one does.
+          - [ ] *A string literal has no escape sequences*: single or double quotes, and to write one kind of quote the other kind goes around it. A text with both kinds needs two tags or a raw block.
+          - [ ] *`}}` outside a tag is ordinary text*, so a JSON body may end with `}}`; `{{` always opens a tag.
+        - *Raw blocks are tabled* (decided 2026-12-26) and are out of the spec and the grammar. A literal `{{` is written as `{{ '{{' | raw }}`, and a large text full of `{{` comes from the data through one tag, which also escapes it for where it lands. The old markers `{{- raw -}}` and `{{- endraw -}}` read, to someone who knows Jinja or Liquid, as a value named `raw` with whitespace trimmed; `{% raw %}` was rejected because a second opener would need its own escape. If a need shows up, the form to use is `{{ | open-raw }}` and `{{ | close-raw }}`: a tag without a parameter can't be taken for a value, and `{{` stays the only special sequence. Still to solve then: the map entries the markers make, and a block that holds its own closing marker.
+        - *Streams in parameters stay* (decided 2026-12-26). Dropping the three `stream-as-*` functions was considered, as the hardest part to implement and one no fixture uses, and refused: streaming is the feature the owner values most. The case to keep in mind: a template for an image-recognition API that asks for three things, an API token, a model name and a photo as a stream, and writes the photo as Base64 inside a JSON body (`"{{ photo | stream-as-base64 }}"`) without holding it in memory.
+        - [ ] *That case has no fixture*, and neither has any stream in a parameter: every stream in the fixtures is a whole body under `data.body`. A fixture for it has to settle what the fixture files are (the bytes of a parameter's stream, as `*.httpt-ir-provided-stream-0` holds a body's) and what `.httpt-r` and the IR hold for a body that is partly a stream.
+        - *`json-key` stays* (decided 2026-12-26), though it escapes exactly as `json-string` does: it says what the author means, and costs one name for the same function. Section 2.4.2 now says so.
+        - [ ] No fixture has a string literal.
+        - [ ] *`TemplateSyntaxError` from the hydrator*: Appendix A named it for static analysis only; the fixtures now expect the hydrator to throw it too.
       - [ ] As each definition lands, take the matching prose out of [incubation.md](incubation.md).
     - *Verbs: the transformations between artifacts* stay prose, since a grammar can't say "drop the final newline" or "the map must fit both texts": `hydrate` (template and data to `.httpt-r` and a map), `parse` (`.httpt-r` to an IR), `dispatch` (an IR to a request).
     - *Then three documents*, replacing [incubation.md](incubation.md):
@@ -261,6 +278,62 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *CI*: `oven-sh/setup-bun` in place of, or beside, `setup-node`; `bun install` and `bun test`.
     - [ ] *Types from the schemas* (**ToLook 6**): with TypeScript in place, generate the IR's types from [httpt-ir.schema.json](httpt-ir.schema.json) instead of writing them by hand.
     - **Related**: **ToLook 6**, **ToLook 11**.
+
+- [ ] **13. Default Values Written in the Template**
+  - **Tags**: spec, templating
+  - **Idea**: Let a template carry a value for a parameter the data leaves out: `{{ html | default('...') | raw }}`. Part of the data is then baked into the template, and a template with every parameter defaulted needs no data at all.
+  - **Context**: Raised 2026-12-26 while tabling raw blocks. Jinja, Liquid and Twig all have a `default` filter written this way, so it is the familiar form.
+  - **Investigation**:
+    - *Not to be built yet* (2026-12-26): recorded as an idea only. It is the costlier of the two ideas raised that day: arguments, escape sequences and a change to contract checking. Every feature of the templating layer is written again in every language, so one that is hard to implement waits for a real need.
+    - *Ways to write it*, compared 2026-12-26. The rule worth keeping is that the pipe has one meaning: what stands after a `|` is a function, and it takes what stands before.
+      - `{{ value | default('x') | raw }}`: Jinja's form. A function like any other, but it brings arguments into the grammar.
+      - `{{ value | 'x' | raw }}`: the pipe would also mean "or else", so a reader has to look at what follows each `|` to know which it is. Rejected.
+      - `{{ value | or | 'x' | raw }}`: an operator between two operands, written as if it were two pipe steps. `or` is not a function of what precedes it, and a literal after a pipe is not a function. Rejected.
+      - `{{ value ?? 'x' | raw }}`: the fallback is part of the parameter, before the first pipe, with its own operator. The pipes are untouched and no function takes arguments: in the grammar, `parameter` becomes one or more paths or string literals joined by `??`, read from the left until one has a value (`{{ nick ?? name ?? 'anonymous' | raw }}`). `??` means "missing" in JavaScript, Dart, C#, Swift and PHP; Jinja's `or` looks similar but tests for falsy values, so it would mislead. *Refused by the owner (2026-12-26)*: an operator suggests there is more syntax of its kind (`?.`, `||`, comparisons), and a reader would expect an expression language that is not there. No form is preferred now; the idea waits for a real template that needs a default.
+      - `{{ value, 'x' | first-not-empty | raw }}`: the parameter is a list of operands and a function picks from it. The pipe keeps its one meaning, and the same form would carry other functions of several inputs later (joining, for one). The cost is in what it makes general: every function then needs a rule for a list (`raw` of two values), a list written in a tag sits beside a list that is a value of the data (`user.tags`), and a missing operand must reach the function instead of raising `MissingArgumentError`, so "missing" becomes a value that is passed around. `??` does the one job with none of that. Kept as the form to look at if functions of several inputs are ever wanted for their own sake.
+      - `{{ value + 'x' | raw }}`: reads as joining the two, not as a fallback. Rejected.
+    - *A different place for it: a pseudo-header* (raised 2026-12-26), such as `:httpt-default: user-id=1234`, one line per parameter among the headers. The hydrator reads the line, keeps the value for when the data has none, and leaves the line out of the hydrated text, as the parser leaves out `:httpt-body-type`.
+      - *For it*: it looks like the rest of the file; the tags and the grammar of a tag do not change at all; a parameter used in five places gets its default once; and the lines read as a list of what the template takes.
+      - *The strongest point against it* (the owner's, 2026-12-26): the templating layer does not know the HTTP format, and this would make it. [httpt.abnf](httpt.abnf) defines tags in a text and nothing else; a default written as a header line means the hydrator reads header lines, their names and their values. It already knows a little: it finds the end of the head to inject headers and a body, and it looks for a line named `:httpt-body-type` to refuse a conflict. Both only find a place or a name; neither reads a value out of a line and acts on it. A default in a tag (`??`) keeps the layers apart.
+      - [ ] *A tag in the first line comes before any header*, so a single pass cannot know its default yet. The head would be held back until its end before anything is written. The head is small and header injection already looks ahead, but it is a real change to the one-pass rule.
+      - [ ] *A header value is one line*, with the spaces around it dropped, so a long text or one with line endings (a template of another system) does not fit.
+      - [ ] *It does not help with a literal `{{`*: the hydrator looks for tags in every line, this one included.
+      - [ ] *The value is text*: a number or `true` for `json-value` needs a rule (read the value as JSON when it parses as JSON?).
+      - [ ] *The map*: the removed line is an entry with a `hydrated-length` of 0, line ending included.
+      - [ ] *Section 4.7.1.1 refused YAML frontmatter* for being data about the template inside the template. A pseudo-header is a milder form of the same thing, and has a precedent in `:httpt-body-type`.
+      - *Beside `??`*: `??` is local to one tag, works in the first line and needs no look-ahead; the pseudo-header is better when a parameter is used many times. They do not exclude each other, which is a reason to pick one.
+    - *Arguments written as further pipe steps* (raised 2026-12-26): `{{ user | if-not-defined | 123 }}`, and in general `{{ 1 | plus | 2 }}`, where what follows a function is its remaining arguments.
+      - *Rejected, for how it reads and parses*: in `{{ x | f | g }}` nothing says whether `g` is the next function or an argument of `f`. Only the number of arguments `f` takes decides, so a tag cannot be read, by a person or by the grammar, without a table of every function. A data key may also have a function's name (`raw`). If a function ever takes arguments, `f(a, b)` shows where they begin and end.
+      - *`plus` is the first step of an expression language*, which the templating layer leaves out on purpose.
+    - *A tag that declares a default and outputs nothing* (raised 2026-12-26): `{{ 123 | default | "user-id" }}`, anywhere in the text. It is the pseudo-header idea without its main fault: the templating layer still knows nothing of HTTP. What it keeps of that idea's problems: a tag before the declaration (the first line, usually) cannot know the default in one pass; a tag alone on its line leaves an empty line, which ends the head (**ToLook 14** has the same problem); and a tag that changes what later tags do is a new kind of tag. If declared defaults are wanted, a form that fits today's grammar better is a string literal sent to a function, as with comments.
+    - *A cheaper variant, `or-nothing`* (raised 2026-12-26): `{{ term | or-nothing | url }}` hydrates a missing value as empty text in place of the `MissingArgumentError`. It is `default('')` without the cost: no arguments and no escape sequences, only one more function name.
+      - [ ] *Empty text is only sometimes what "optional" means.* It suits a query value (`?q=`) or part of a path. It does not remove the thing around it: a header stays as `X-Trace:` with an empty value, a query parameter stays as `q=`, and `"name": {{ name | or-nothing | json-value }}` hydrates to broken JSON. Leaving a whole line or key out needs a condition, which the templating layer does not have on purpose.
+      - *Optional headers are already covered*: a header that is sometimes there goes in `data.headers` and is injected only when given (section 2.6).
+      - [ ] *It shares three questions with `default`*: it must be followed by a function that escapes, it makes the parameter optional for contract verification, and "missing" needs its definition.
+    - [ ] *It brings function arguments into the grammar*, which [httpt.abnf](httpt.abnf) leaves out today because no built-in takes any.
+    - [ ] *String literals then need escape sequences*: a default of any length will hold both kinds of quote sooner or later. Backslash escapes as in JSON and Jinja (`\'`, `\"`, `\\`, `\n`, `\t`) are the known form.
+    - [ ] *What a default may be*: a string only, or any JSON literal (`default(42)`, `default(true)`, `default(null)`), which `json-value` needs to produce anything but a quoted string.
+    - [ ] *`default` is not an escaping*: it must come first in the chain and be followed by one, so the rule "at least one function" becomes "ends with a function that escapes".
+    - [ ] *One line*: a tag stays on one line today, which makes a long default awkward.
+    - [ ] *Contract verification* (section 6.2.2) checks that the data has exactly the template's parameters; a parameter with a default becomes optional.
+    - [ ] *"Missing" needs a definition*: the key is absent, or also when its value is `null` or an empty string (Jinja and Liquid differ here).
+    - **Related**: **ToLook 11**.
+
+- [ ] **14. Comments in a Template**
+  - **Tags**: spec, templating
+  - **Idea**: A way to write a note in a template that does not reach the hydrated text.
+  - **Context**: Raised 2026-12-26 by the owner as `{{ | comment('Here is a nice comment about this json') }}`. Plain HTTP has no comments, and JSON bodies have none either, so the templating layer is the only place for one.
+  - **Investigation**:
+    - *Not to be built yet* (2026-12-26): recorded as an idea only. The second form below is cheap, but the whole-line rule is not. Every feature of the templating layer is written again in every language, so one that is hard to implement waits for a real need.
+    - *Two forms*:
+      - `{{ | comment('...') }}`: a tag without a parameter, as proposed. It needs function arguments in the grammar (**ToLook 13** needs them too).
+      - `{{ '...' | comment }}`: a string literal sent to a function that outputs nothing. It fits [httpt.abnf](httpt.abnf) as it is; only the name `comment` joins the list of functions.
+    - *Rejected*: Jinja's `{# ... #}`, for the reason `{% raw %}` was: a second opener that needs its own escape.
+    - [ ] *A comment on a line of its own leaves an empty line*, and in the head an empty line ends the headers. Mustache has the rule to borrow: a tag that outputs nothing and stands alone on its line takes the whole line with it, line ending included.
+    - [ ] *The map*: a comment makes an entry with a `hydrated-length` of 0, covering the tag and, when it stood alone, its line ending.
+    - [ ] *Quotes inside a comment* need the escape sequences of **ToLook 13**, or the other kind of quote around the text.
+    - [ ] *One line*: a tag stays on one line today, so a long comment is several tags.
+    - **Related**: **ToLook 11**, **ToLook 13**.
 
 ## Related Documentation
 

@@ -37,6 +37,7 @@ Design points worth keeping:
 - **`provided` bodies**: a body can be a stream handed over at run time, referenced from the data or the IR by its index in a `streams` array, so a large payload never passes through the template text or memory.
 - **Fixtures as the specification for implementations**: [test-fixtures/e2e/](test-fixtures/e2e/) holds one set of files per case (template, data, resolved text, map, IR, provided streams, expected error), so an implementation in any language is checked against the same vectors.
 - **The identity template**: a two-line template that, hydrated with an IR, reproduces the request, because headers and body can be injected from the data.
+- **Its own small templating layer**: no existing templating engine is implemented alike in every language, so this one is written again for each, from the grammar and the fixtures. That is why it stays small: no conditions, no loops, no expressions, and a new feature is thought over twice before it goes in (**ToLooks 13** and **14** hold two that wait).
 - **Explicit escaping**: every tag names its function (`raw`, `url`, `json-value`, `json-string`, `json-key`, `stream-as-*`); nothing is escaped by guessing.
 
 ## Where things are
@@ -48,10 +49,11 @@ Design points worth keeping:
 | [httpt-ir.schema.json](httpt-ir.schema.json) | The definition of an `.httpt-ir` file, as a JSON Schema, for checking IR files in any language. |
 | [httpt-map.schema.json](httpt-map.schema.json) | The definition of an `.httpt-map` file, as a JSON Schema. |
 | [httpt-data.schema.json](httpt-data.schema.json) | The definition of a `.data.json` file, as a JSON Schema. |
+| [httpt.abnf](httpt.abnf) | The definition of the templating layer of an `.httpt` file, as an ABNF grammar. |
 | [httpt-r.abnf](httpt-r.abnf) | The definition of an `.httpt-r` file, as an ABNF grammar. |
 | [pipeline-state-space.md](pipeline-state-space.md) | The input states the pipeline must handle; only the hydrate stage is filled in. |
 | [test-fixtures/e2e/readme.md](test-fixtures/e2e/readme.md) | What the fixtures cover and how a test runner must use them. |
-| [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) | Fixtures by dimension: 30 written, 2 planned. |
+| [test-fixtures/e2e/test-matrix.md](test-fixtures/e2e/test-matrix.md) | Fixtures by dimension: 35 written, 2 planned. |
 | [tolooks.md](tolooks.md) | Open questions and work to pick up. |
 
 ## Current state
@@ -59,9 +61,9 @@ Design points worth keeping:
 | Area | State |
 | --- | --- |
 | Specification | Written for requests and, since December 2026, for the IR of responses. Adapters that answer with a response, or capture one, are future work (section 7.1). |
-| Fixtures | 30 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
+| Fixtures | 35 cases, checked for consistency in CI by [test-fixtures/verify.js](test-fixtures/verify.js). Protocol quirks and malformed JSON are planned, not written. |
 | JS `hydrate`, `parse`, `build`, `execute` | Stubs in [js/packages/core/](js/packages/core/). Two attempts at `hydrate` were closed and kept as ToLooks 2 and 3. |
-| Definition files | JSON Schemas for `.httpt-ir`, `.httpt-map` and `.data.json`, and an ABNF grammar for `.httpt-r`, each checked against every fixture in CI. A grammar for `.httpt` is next (**ToLook 11**). |
+| Definition files | JSON Schemas for `.httpt-ir`, `.httpt-map` and `.data.json`, and ABNF grammars for `.httpt` and `.httpt-r`, each checked against every fixture in CI. Every artifact now has one (**ToLook 11**). |
 | JS `dispatchFetch`, `dispatchCurl` | Implemented and tested against the fixtures' IR files. |
 | CLI ([js/packages/cli/](js/packages/cli/)) | Skeleton: `emit` (IR → `curl`) works, `hydrate`, `parse` and `run` are stubs. |
 | Other languages (Dart, …) | Not started. |

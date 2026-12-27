@@ -99,13 +99,21 @@ At its core, the structure of an `.httpt` file is **modeled after** the standard
 
 ### 2.3 Templating Syntax
 
+Where the tags are in a template and how one is written is defined by the grammar in [httpt.abnf](httpt.abnf), written in ABNF. It covers the templating layer only: a template need not look like an HTTP message, since any part of it may come from a tag. The hydrated text must, and [httpt-r.abnf](httpt-r.abnf) defines that.
+
 Templates use a linear processing workflow based on data injection and transformations. The basic syntax is:
 `{{ parameter | function-name }}`
 
 To apply multiple transformations, chain them using the pipe operator (`|`). Functions are processed from left to right:
 `{{ parameter | function-one | function-two(arg-one, arg-two) }}`
 
-* Parameters refer to keys in the data context (e.g., `user-id`).
+* Parameters refer to keys in the data context (e.g., `user-id`). A name starts with a letter and continues with letters, digits, `-` and `_`.
+* A parameter may be a path into a nested value, written with dots: `{{ user.address.city | raw }}` reads `data["user"]["address"]["city"]`. A number is a place in a list, counted from 0: `{{ user.tags.0 | url }}`. A key that itself contains a dot cannot be named.
+* **A path that leads to no value is an error.** When the data has no value at a tag's path, at any depth, the hydrator throws a `MissingArgumentError` (see Appendix A): `{{ user-id | raw }}` with no `user-id`, `{{ user.name | raw }}` when `user` has no `name` or is not an object, `{{ user.tags.1 | url }}` when the list has one item. Nothing is ever hydrated as empty text in place of a missing value. A key that is present with the value `null` is not missing.
+* A tag cannot read `headers` or `body`, alone or as the start of a path. Those two keys of the data are reserved and injected whole *(see Sections 2.6 and 2.7)*; a tag that names one is a `TemplateSyntaxError`.
+* A tag has at least one function, stays on one line, and may be written without the spaces: `{{user-id|url}}`.
+* A `}}` outside a tag is ordinary text, so a JSON body may end with `}}`. A `{{` always opens a tag *(see Section 2.4.4)*.
+* No built-in function takes arguments yet, so the grammar has no form for them; the chained example above shows the intended shape.
 * Functions are specific transformations applied to the data before injection into the HTTP stream.
 
 ### 2.4 Built-in Escaping Options
@@ -121,7 +129,7 @@ Designed to allow precise control over JSON structure without breaking syntax. S
 
 * **json-value Mechanism** / Serializes / the parameter into its JSON representation (e.g., boolean `true`, list `[1,2]`, object `{"k":"v"}`). If the variable is a string, it includes the surrounding quotes. If it is a boolean or number, it remains unquoted (`{{ obj | json-value }}`).
 * **json-string Mechanism** / Escapes / internal characters only (e.g., newlines, tabs, and internal double quotes `"` becomes `\"`). It does not wrap the output in quotes, allowing it to be concatenated inside a larger string (`{{ bio | json-string }}`).
-* **json-key Mechanism** / Escapes / a string specifically for use as a JSON property key (`{{ name | json-key }}`).
+* **json-key Mechanism** / Escapes / a string specifically for use as a JSON property key (`{{ name | json-key }}`). In JSON a key is a string, so `json-key` escapes exactly as `json-string` does and, like it, adds no quotes. It exists to say what is meant; an implementation may write it as another name for the same function.
 
 #### 2.4.3 Streaming Transformations
 These functions are 'Streaming Transformations' that operate on the `StreamDefinition` context. They instruct the execution engine how to resolve a stream into a payload.
@@ -133,15 +141,12 @@ These functions are 'Streaming Transformations' that operate on the `StreamDefin
 
 #### 2.4.4 Escaping Template Tags
 
-To prevent syntax conflicts within request bodies (e.g., embedding JSON containing `{{`), HTTP Template provides two officially supported methods for escaping the `{{` and `}}` characters so they are treated as raw text:
+A `{{` always opens a tag, so text that needs a literal `{{` cannot write it directly. There are two ways:
 
-* **Inline Escaping (String Literals)**
-  For localized or single-use escaping, developers can pass a string literal directly into the tag using single or double quotes: `{{ '{{' | raw }}`.
-  * *Implementation Note:* To support this, the tag resolution logic must be updated to recognize string literals. If a parameter is wrapped in quotes, it should be treated as raw text rather than a key lookup in the data context.
+* **A string literal.** A parameter written in single or double quotes is used as it is, in place of a value from the data: `{{ '{{' | raw }}`. There are no escape sequences inside the quotes; to write one kind of quote, the other kind goes around it.
+* **From the data.** A large text full of `{{`, such as another system's template inside a JSON body, is given as a value and injected with one tag: `"template": "{{ vue-source | json-string }}"`. The function then escapes it for the place where it lands.
 
-* **Block Escaping (Raw Blocks)**
-  For massive payloads that contain their own templating logic (e.g., embedding a Vue.js template inside a JSON body), developers can suspend the processing workflow entirely using raw blocks: `{{- raw -}}` and `{{- endraw -}}`.
-  * *Implementation Note:* When the O(1) state machine encounters `{{- raw -}}`, it enters a bypassed state, outputting all subsequent chunks directly to the output stream without evaluation until it exactly matches the `{{- endraw -}}` boundary.
+A `}}` outside a tag needs nothing: it is ordinary text.
 
 ### 2.5 Common Cases & Variations
 
@@ -665,6 +670,23 @@ Developers can enforce a strict "Data Contract" by providing an array of expecte
   * **Missing Arguments:** If the template requires a variable (e.g., `{{ user-id | url }}`) that is *not* in the expected contract, it throws a `MissingArgumentError` (see Appendix A).
   * **Extra Arguments:** If the expected contract provides a variable (e.g., `"api-key"`) that the template *never uses*, it throws an `UnexpectedArgumentError` (see Appendix A).
 
+**Paths.** A parameter may be a path into a nested value, such as `{{ user.id | url }}` *(see Section 2.3)*. The contract treats the two levels differently:
+
+  * **The first name is checked strictly.** The two errors above compare first names: `user` for `user.id`. These are the top-level keys of the data, which is what a caller passes.
+  * **The rest of a path is checked only when the contract spells paths out, and only warns.** An expected entry may itself be a path (`"user.id"`). For a first name that the contract lists with paths, a path the template uses and the contract does not list, or one the contract lists and the template never uses, is a *warning*: it is returned, not thrown. A first name listed alone (`"user"`) asks for no check below it.
+
+Static analysis sees the template and the contract, never the data, so it cannot know how long a list will be or what an object will hold; that is why a nested mismatch only warns. The data itself is checked at hydration, strictly: a path that leads to no value there is a `MissingArgumentError` at any depth *(see Section 2.3)*.
+
+`verifyContract` returns the list of warnings, empty when there are none. Given a template with `{{ user.id | url }}` and `{{ user.tags.0 | url }}`:
+
+| Expected contract | Result |
+|---|---|
+| `["user"]` | No error, no warning. |
+| `["user.id", "user.tags.0"]` | No error, no warning. |
+| `["user.id"]` | A warning: `user.tags.0` is used and not listed. |
+| `["user.id", "user.tags.0", "user.name"]` | A warning: `user.name` is listed and never used. |
+| `["account"]` | `MissingArgumentError` for `user`, `UnexpectedArgumentError` for `account`. |
+
 #### 6.2.3 Example SDK Usage
 
 The verifier is designed to be run during initialization or CI/CD pipelines, completely bypassing the Hydrate and Parse stages.
@@ -682,8 +704,9 @@ Authorization: Bearer {{ auth-token | raw }}
 const expectedArguments = ["user-id", "auth-token"];
 
 try {
-  // Returns true if the template syntax is perfect AND the arguments match exactly
-  verifyContract(template, expectedArguments);
+  // Throws if the syntax is malformed or the first names do not match exactly.
+  // Returns the warnings about nested paths: an empty list here.
+  const warnings = verifyContract(template, expectedArguments);
 } catch (error) {
   if (error.name === 'MissingArgumentError') {
     console.error(`Template requires parameters you didn't provide: ${error.missing}`);
@@ -767,6 +790,6 @@ If you are interested in building out execution clients, contributing to the par
 
 * **`BodyConflictError`**: Thrown during the Hydration stage when `data.body` is provided but the source `.httpt` template also describes a body of its own: it contains non-whitespace characters after its double-newline boundary, or a `:httpt-body-type:` pseudo-header.
 * **`HttpSyntaxError`**: Thrown during the Parse stage when the hydrated `.httpt-r` text is not well formed by the grammar in [httpt-r.abnf](httpt-r.abnf): for example a Request-Line with a space in its target or an absolute URI as its target, a header line without a colon, or an unknown `:httpt-body-type`. It points back to the position in the source `.httpt` through the Index Shift Map.
-* **`TemplateSyntaxError`**: Thrown during static analysis when the `.httpt` syntax is malformed (e.g., unclosed brackets, unrecognized functions, illegally nested tags), indicating the exact line and character index of the error.
-* **`MissingArgumentError`**: Thrown during static analysis when the template requires a variable that is not provided in the expected contract.
+* **`TemplateSyntaxError`**: Thrown during static analysis, and by the Hydration stage when it meets the same fault, when the `.httpt` text is not well formed by the grammar in [httpt.abnf](httpt.abnf) (e.g., unclosed brackets, unrecognized functions, illegally nested tags), indicating the exact line and character index of the error.
+* **`MissingArgumentError`**: Thrown during static analysis when the template requires a variable that is not provided in the expected contract, and during the Hydration stage when the data has no value at a tag's path, at any depth (a key that is absent, a step into something that is not an object or a list, a place past the end of a list).
 * **`UnexpectedArgumentError`**: Thrown during static analysis when the expected contract provides a variable that the template never uses.

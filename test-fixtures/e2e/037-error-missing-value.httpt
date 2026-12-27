@@ -1,0 +1,2 @@
+GET /api/users/{{ user.id | url }}/tags/{{ user.tags.1 | url }}
+Host: api.example.com

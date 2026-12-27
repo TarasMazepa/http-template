@@ -1,0 +1,12 @@
+{
+  "user": {
+    "id": 42,
+    "tags": [
+      "first tag",
+      "second"
+    ]
+  },
+  "service": {
+    "host": "api.example.com"
+  }
+}

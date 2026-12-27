@@ -1,0 +1,2 @@
+GET /api/users/42/tags/first%20tag
+Host: api.example.com
