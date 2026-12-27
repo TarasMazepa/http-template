@@ -8,7 +8,7 @@
 ; method, the target, a header name or the whole first line may come from a tag. What must
 ; look like an HTTP message is the hydrated text, and httpt-r.abnf defines that.
 
-template        = *( text / tag / raw-block )
+template        = *( text / tag )
 
 text            = 1*OCTET
                 ; Any text without "{{". A "}}" outside a tag is ordinary text, so a JSON body
@@ -40,15 +40,6 @@ function-name   = %s"raw" / %s"url"
                 / %s"stream-as-base64" / %s"stream-as-utf8" / %s"stream-as-is"
                 ; The built-in functions. Lower case only.
 
-; ---- A raw block ----
-
-raw-block       = raw-open raw-content raw-close
-raw-open        = %s"{{- raw -}}"
-raw-close       = %s"{{- endraw -}}"
-                ; Both markers are written exactly so, with one space at each place.
-raw-content     = *OCTET
-                ; Everything up to the first raw-close, copied as it is. Nothing in it is a tag.
-
 ; ---- Small pieces ----
 
 OWS             = *( SP / HTAB )
@@ -57,9 +48,8 @@ obs-text        = %x80-FF
 
 ; ---- What this grammar cannot state ----
 ;
-; 1. "{{" always opens a tag or a raw block. Text that needs a literal "{{" writes it as
-;    {{ '{{' | raw }} or inside a raw block.
-; 2. raw-content ends at the first raw-close; a raw block cannot hold one.
-; 3. A name must be a key of the data, and the value must suit the function: the stream-*
+; 1. "{{" always opens a tag. Text that needs a literal "{{" writes it as {{ '{{' | raw }},
+;    or takes the text that holds it from the data.
+; 2. A name must be a key of the data, and the value must suit the function: the stream-*
 ;    functions take a StreamDefinition, and so on. That is checked against the data.
-; 4. The hydrated text must be well formed by httpt-r.abnf.
+; 3. The hydrated text must be well formed by httpt-r.abnf.

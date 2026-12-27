@@ -89,13 +89,10 @@ describe('Test Utilities', () => {
     ]);
   });
 
-  it('templateTags reads string literals and raw blocks', () => {
+  it('templateTags reads string literals', () => {
     const literal = templateTags(`{{ '{{' | raw }} and {{ "it's }}" | raw }}`);
     assert.strictEqual(literal.problem, null);
     assert.deepStrictEqual(literal.tags.map((t) => [t.parameter, t.literal]), [['{{', true], ["it's }}", true]]);
-    const raw = templateTags('a {{- raw -}} {{ not a tag }} {{ x | raw }} {{- endraw -}} b {{ y | raw }}');
-    assert.strictEqual(raw.problem, null);
-    assert.deepStrictEqual(raw.tags.map((t) => t.parameter), ['y']);
   });
 
   it('templateTags refuses malformed templates', () => {
@@ -110,8 +107,7 @@ describe('Test Utilities', () => {
       'GET /{{ user-id\n| raw }}': /not a tag/,
       'GET /{{ {{ a | raw }} | raw }}': /not a tag/,
       'GET /{{ a | url(1) }}': /not a tag/,
-      'x {{- raw -}} never closed': /raw block is not closed/,
-      'x {{-raw-}} y {{- endraw -}}': /not a tag/,
+      'x {{- raw -}} y {{- endraw -}}': /not a tag/,
       'a\nb {{ }}': /^line 2, index 4/,
     };
     for (const [text, expected] of Object.entries(bad)) assert.match(templateTags(text).problem ?? 'no problem found', expected, JSON.stringify(text));

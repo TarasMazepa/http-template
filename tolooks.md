@@ -235,9 +235,9 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
           - [ ] *The function names are listed in the grammar*, lower case only, so an unknown function is a syntax error and a new built-in changes the grammar.
           - [ ] *No function arguments*: section 2.3 shows `function-two(arg-one, arg-two)`, but no built-in takes any, so the grammar has no form for them until one does.
           - [ ] *A string literal has no escape sequences*: single or double quotes, and to write one kind of quote the other kind goes around it. A text with both kinds needs two tags or a raw block.
-          - [ ] *The raw block markers are exact*: `{{- raw -}}` and `{{- endraw -}}`, one space at each place. A raw block can't hold its own closing marker.
-          - [ ] *`}}` outside a tag is ordinary text*, so a JSON body may end with `}}`; `{{` always opens a tag or a raw block.
-        - [ ] *A raw block and the map*: the markers are removed from the output, so each should make a map entry with a `hydrated-length` of 0. Not specified, and no fixture has a raw block or a string literal.
+          - [ ] *`}}` outside a tag is ordinary text*, so a JSON body may end with `}}`; `{{` always opens a tag.
+        - *Raw blocks are tabled* (decided 2026-12-26) and are out of the spec and the grammar. A literal `{{` is written as `{{ '{{' | raw }}`, and a large text full of `{{` comes from the data through one tag, which also escapes it for where it lands. The old markers `{{- raw -}}` and `{{- endraw -}}` read, to someone who knows Jinja or Liquid, as a value named `raw` with whitespace trimmed; `{% raw %}` was rejected because a second opener would need its own escape. If a need shows up, the form to use is `{{ | open-raw }}` and `{{ | close-raw }}`: a tag without a parameter can't be taken for a value, and `{{` stays the only special sequence. Still to solve then: the map entries the markers make, and a block that holds its own closing marker.
+        - [ ] No fixture has a string literal.
         - [ ] *`TemplateSyntaxError` from the hydrator*: Appendix A named it for static analysis only; the fixtures now expect the hydrator to throw it too.
       - [ ] As each definition lands, take the matching prose out of [incubation.md](incubation.md).
     - *Verbs: the transformations between artifacts* stay prose, since a grammar can't say "drop the final newline" or "the map must fit both texts": `hydrate` (template and data to `.httpt-r` and a map), `parse` (`.httpt-r` to an IR), `dispatch` (an IR to a request).
@@ -271,6 +271,20 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *CI*: `oven-sh/setup-bun` in place of, or beside, `setup-node`; `bun install` and `bun test`.
     - [ ] *Types from the schemas* (**ToLook 6**): with TypeScript in place, generate the IR's types from [httpt-ir.schema.json](httpt-ir.schema.json) instead of writing them by hand.
     - **Related**: **ToLook 6**, **ToLook 11**.
+
+- [ ] **13. Default Values Written in the Template**
+  - **Tags**: spec, templating
+  - **Idea**: Let a template carry a value for a parameter the data leaves out: `{{ html | default('...') | raw }}`. Part of the data is then baked into the template, and a template with every parameter defaulted needs no data at all.
+  - **Context**: Raised 2026-12-26 while tabling raw blocks. Jinja, Liquid and Twig all have a `default` filter written this way, so it is the familiar form.
+  - **Investigation**:
+    - [ ] *It brings function arguments into the grammar*, which [httpt.abnf](httpt.abnf) leaves out today because no built-in takes any.
+    - [ ] *String literals then need escape sequences*: a default of any length will hold both kinds of quote sooner or later. Backslash escapes as in JSON and Jinja (`\'`, `\"`, `\\`, `\n`, `\t`) are the known form.
+    - [ ] *What a default may be*: a string only, or any JSON literal (`default(42)`, `default(true)`, `default(null)`), which `json-value` needs to produce anything but a quoted string.
+    - [ ] *`default` is not an escaping*: it must come first in the chain and be followed by one, so the rule "at least one function" becomes "ends with a function that escapes".
+    - [ ] *One line*: a tag stays on one line today, which makes a long default awkward.
+    - [ ] *Contract verification* (section 6.2.2) checks that the data has exactly the template's parameters; a parameter with a default becomes optional.
+    - [ ] *"Missing" needs a definition*: the key is absent, or also when its value is `null` or an empty string (Jinja and Liquid differ here).
+    - **Related**: **ToLook 11**.
 
 ## Related Documentation
 

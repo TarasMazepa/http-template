@@ -109,7 +109,7 @@ To apply multiple transformations, chain them using the pipe operator (`|`). Fun
 
 * Parameters refer to keys in the data context (e.g., `user-id`). A name starts with a letter and continues with letters, digits, `-` and `_`.
 * A tag has at least one function, stays on one line, and may be written without the spaces: `{{user-id|url}}`.
-* A `}}` outside a tag is ordinary text, so a JSON body may end with `}}`. A `{{` always opens a tag or a raw block *(see Section 2.4.4)*.
+* A `}}` outside a tag is ordinary text, so a JSON body may end with `}}`. A `{{` always opens a tag *(see Section 2.4.4)*.
 * No built-in function takes arguments yet, so the grammar has no form for them; the chained example above shows the intended shape.
 * Functions are specific transformations applied to the data before injection into the HTTP stream.
 
@@ -138,15 +138,12 @@ These functions are 'Streaming Transformations' that operate on the `StreamDefin
 
 #### 2.4.4 Escaping Template Tags
 
-To prevent syntax conflicts within request bodies (e.g., embedding JSON containing `{{`), HTTP Template provides two officially supported methods for escaping the `{{` and `}}` characters so they are treated as raw text:
+A `{{` always opens a tag, so text that needs a literal `{{` cannot write it directly. There are two ways:
 
-* **Inline Escaping (String Literals)**
-  For localized or single-use escaping, developers can pass a string literal directly into the tag using single or double quotes: `{{ '{{' | raw }}`.
-  * *Implementation Note:* To support this, the tag resolution logic must be updated to recognize string literals. If a parameter is wrapped in quotes, it should be treated as raw text rather than a key lookup in the data context.
+* **A string literal.** A parameter written in single or double quotes is used as it is, in place of a value from the data: `{{ '{{' | raw }}`. There are no escape sequences inside the quotes; to write one kind of quote, the other kind goes around it.
+* **From the data.** A large text full of `{{`, such as another system's template inside a JSON body, is given as a value and injected with one tag: `"template": "{{ vue-source | json-string }}"`. The function then escapes it for the place where it lands.
 
-* **Block Escaping (Raw Blocks)**
-  For massive payloads that contain their own templating logic (e.g., embedding a Vue.js template inside a JSON body), developers can suspend the processing workflow entirely using raw blocks: `{{- raw -}}` and `{{- endraw -}}`.
-  * *Implementation Note:* When the O(1) state machine encounters `{{- raw -}}`, it enters a bypassed state, outputting all subsequent chunks directly to the output stream without evaluation until it exactly matches the `{{- endraw -}}` boundary.
+A `}}` outside a tag needs nothing: it is ordinary text.
 
 ### 2.5 Common Cases & Variations
 
