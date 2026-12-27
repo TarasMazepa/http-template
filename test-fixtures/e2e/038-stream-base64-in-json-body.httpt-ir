@@ -1,0 +1,13 @@
+{
+  "schema-version": "1.0",
+  "method": "POST",
+  "host": "api.example.com",
+  "uri": "/api/v1/chat/completions",
+  "headers": [
+    { "name": "Authorization", "value": "Bearer token123" },
+    { "name": "Content-Type", "value": "application/json" }
+  ],
+  "body": {
+    "provided": 0
+  }
+}

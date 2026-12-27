@@ -133,10 +133,27 @@ describe('E2E Matrix Validation', () => {
       // Every tag makes one map entry, at the tag's place and of the tag's length.
       const mapPath = path.join(E2E_DIR, `${base}.httpt-map`);
       if (!fs.existsSync(mapPath)) continue;
-      const fromMap = JSON.parse(fs.readFileSync(mapPath, 'utf-8'))
-        .filter((entry) => entry['original-length'] > 0)
-        .map((entry) => [entry['original-start'], entry['original-length']]);
-      assert.deepStrictEqual(fromMap, tags.map((tag) => [tag.start, tag.length]), `${base}: the map's entries are not the template's tags`);
+      // The exception is a body moved to a stream: one entry with nothing in its place takes it whole, tags included.
+      const entries = JSON.parse(fs.readFileSync(mapPath, 'utf-8')).filter((entry) => entry['original-length'] > 0);
+      const last = entries[entries.length - 1];
+      const movedFrom = last && last['hydrated-length'] === 0 && !tags.some((tag) => tag.start === last['original-start'] && tag.length === last['original-length'])
+        ? last['original-start'] : Infinity;
+      const fromMap = entries.filter((entry) => entry['original-start'] < movedFrom || entry !== last).map((entry) => [entry['original-start'], entry['original-length']]);
+      const outside = tags.filter((tag) => tag.start < movedFrom);
+      assert.deepStrictEqual(fromMap, outside.map((tag) => [tag.start, tag.length]), `${base}: the map's entries are not the template's tags`);
+      if (movedFrom !== Infinity) {
+        const inside = tags.filter((tag) => tag.start >= movedFrom);
+        if (!inside.some((tag) => tag.functions.some((f) => f.startsWith('stream-as-')))) assert.fail(`${base}: the map moves the body to a stream, but no tag in the body reads one`);
+        const resolved = fs.readFileSync(path.join(E2E_DIR, `${base}.httpt-r`), 'utf-8');
+        if (!/^:httpt-body-type:[ \t]*provided[ \t]*$/im.test(resolved)) assert.fail(`${base}.httpt-r: a body moved to a stream needs ":httpt-body-type: provided"`);
+        // The expected stream holds the Base64 of each input stream that a stream-as-base64 tag reads.
+        const data = JSON.parse(fs.readFileSync(path.join(E2E_DIR, `${base}.data.json`), 'utf-8'));
+        const expected = fs.readFileSync(path.join(E2E_DIR, `${base}.httpt-ir-provided-stream-0`));
+        for (const tag of inside.filter((t) => t.functions[0] === 'stream-as-base64')) {
+          const input = fs.readFileSync(path.join(E2E_DIR, `${base}.data.json-provided-stream-${data[tag.parameter].provided}`));
+          if (!expected.includes(input.toString('base64'))) assert.fail(`${base}: the expected body does not hold the Base64 of the stream "${tag.parameter}"`);
+        }
+      }
     }
   });
 });

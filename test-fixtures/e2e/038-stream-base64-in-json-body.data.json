@@ -1,0 +1,8 @@
+{
+  "api-token": "token123",
+  "model": "example/vision-1",
+  "prompt": "Which words are on this photo?\nAnswer in two lines, \"correct\" first.",
+  "photo": {
+    "provided": 0
+  }
+}

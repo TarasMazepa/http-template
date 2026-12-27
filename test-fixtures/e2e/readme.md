@@ -69,6 +69,7 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 * **Special URIs:** The request target is a path that starts with `/` (or `*`). An absolute URI in the request line is an `HttpSyntaxError`.
 * **Nested Values:** A parameter may be a path with dots, `{{ user.address.city | raw }}`, and a number is a place in a list, `{{ user.tags.0 | url }}`. A tag that reads `headers` or `body`, with or without a path, is a `TemplateSyntaxError`.
 * **A Missing Value:** A path that leads to no value in the data, at any depth (here the second item of a list that has one), is a `MissingArgumentError`, thrown by the hydrator.
+* **A Stream Inside a Body:** A tag in a JSON body reads a stream with `stream-as-base64`. The body is not written to `.httpt-r`: the hydrator adds `:httpt-body-type: provided`, the IR's body is `{ "provided": 0 }`, and the map has one entry that takes the template's body whole. The input stream is `*.data.json-provided-stream-0` and the expected body is `*.httpt-ir-provided-stream-0`.
 * **Malformed Templates:** A template the grammar in `httpt.abnf` refuses (a tag without its `}}`, a function that is not a built-in) is a `TemplateSyntaxError`, thrown by the hydrator.
 * **A Space in the Target:** A value hydrated with `raw` that brings a space into the request target makes a third token that is not a version: an `HttpSyntaxError`.
 

@@ -50,3 +50,5 @@ This ledger maps our test fixtures to the 8 testing dimensions defined in the `r
 | **Phase 9: Nested Values** | | | |
 | `035-nested-parameter` | 1. Templating | Paths with dots into nested objects and a list. | ✅ Implemented |
 | `037-error-missing-value` | 1. Templating | `MissingArgumentError`: a path to a place past the end of a list. | ✅ Implemented |
+| **Phase 10: Streams in Parameters** | | | |
+| `038-stream-base64-in-json-body` | 2. Streams | A photo as a stream, written as Base64 inside a JSON body; the body becomes the output stream. | ✅ Implemented |
