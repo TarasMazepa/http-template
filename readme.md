@@ -37,6 +37,7 @@ Design points worth keeping:
 - **`provided` bodies**: a body can be a stream handed over at run time, referenced from the data or the IR by its index in a `streams` array, so a large payload never passes through the template text or memory.
 - **Fixtures as the specification for implementations**: [test-fixtures/e2e/](test-fixtures/e2e/) holds one set of files per case (template, data, resolved text, map, IR, provided streams, expected error), so an implementation in any language is checked against the same vectors.
 - **The identity template**: a two-line template that, hydrated with an IR, reproduces the request, because headers and body can be injected from the data.
+- **Its own small templating layer**: no existing templating engine is implemented alike in every language, so this one is written again for each, from the grammar and the fixtures. That is why it stays small: no conditions, no loops, no expressions, and a new feature is thought over twice before it goes in (**ToLooks 13** and **14** hold two that wait).
 - **Explicit escaping**: every tag names its function (`raw`, `url`, `json-value`, `json-string`, `json-key`, `stream-as-*`); nothing is escaped by guessing.
 
 ## Where things are

@@ -277,6 +277,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Idea**: Let a template carry a value for a parameter the data leaves out: `{{ html | default('...') | raw }}`. Part of the data is then baked into the template, and a template with every parameter defaulted needs no data at all.
   - **Context**: Raised 2026-12-26 while tabling raw blocks. Jinja, Liquid and Twig all have a `default` filter written this way, so it is the familiar form.
   - **Investigation**:
+    - *Not to be built yet* (2026-12-26): recorded as an idea only. It is the costlier of the two ideas raised that day: arguments, escape sequences and a change to contract checking. Every feature of the templating layer is written again in every language, so one that is hard to implement waits for a real need.
     - [ ] *It brings function arguments into the grammar*, which [httpt.abnf](httpt.abnf) leaves out today because no built-in takes any.
     - [ ] *String literals then need escape sequences*: a default of any length will hold both kinds of quote sooner or later. Backslash escapes as in JSON and Jinja (`\'`, `\"`, `\\`, `\n`, `\t`) are the known form.
     - [ ] *What a default may be*: a string only, or any JSON literal (`default(42)`, `default(true)`, `default(null)`), which `json-value` needs to produce anything but a quoted string.
@@ -291,6 +292,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
   - **Idea**: A way to write a note in a template that does not reach the hydrated text.
   - **Context**: Raised 2026-12-26 by the owner as `{{ | comment('Here is a nice comment about this json') }}`. Plain HTTP has no comments, and JSON bodies have none either, so the templating layer is the only place for one.
   - **Investigation**:
+    - *Not to be built yet* (2026-12-26): recorded as an idea only. The second form below is cheap, but the whole-line rule is not. Every feature of the templating layer is written again in every language, so one that is hard to implement waits for a real need.
     - *Two forms*:
       - `{{ | comment('...') }}`: a tag without a parameter, as proposed. It needs function arguments in the grammar (**ToLook 13** needs them too).
       - `{{ '...' | comment }}`: a string literal sent to a function that outputs nothing. It fits [httpt.abnf](httpt.abnf) as it is; only the name `comment` joins the list of functions.
