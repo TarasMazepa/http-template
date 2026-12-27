@@ -43,3 +43,6 @@ This ledger maps our test fixtures to the 8 testing dimensions defined in the `r
 | `031-error-body-type-same` | 7. Dynamic Injection | `BodyConflictError` even when both say `json`. | ✅ Implemented |
 | **Phase 7: Malformed Hydrated Text** | | | |
 | `032-error-space-in-target` | 6. Protocol Edge Cases | `HttpSyntaxError`: a `raw` value brings a space into the request target. | ✅ Implemented |
+| **Phase 8: Malformed Templates** | | | |
+| `033-error-unclosed-tag` | 1. Templating | `TemplateSyntaxError`: a tag without its `}}`. | ✅ Implemented |
+| `034-error-unknown-function` | 1. Templating | `TemplateSyntaxError`: a function that is not a built-in. | ✅ Implemented |

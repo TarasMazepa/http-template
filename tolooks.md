@@ -227,8 +227,18 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
           - *The request target* (decided 2026-12-26) is a path that starts with `/`, or `*`. An absolute URI is a syntax error: section 4.7 already rejected it as a way to carry the scheme, and passed through it would silently override the scheme and host in `dispatchFetch`, which builds the URL with `new URL(ir.uri, ...)`. Fixture `019-absolute-uri`.
           - [ ] *`HttpSyntaxError`* is the name given to the parser's error for a text the grammar refuses (Appendix A). Chosen while writing the fixtures; open to a better name.
         - [ ] The checker is written by hand from the grammar, not generated from it, so the two can drift. A parser generated from the ABNF would close that.
-      - [ ] `.httpt`: a grammar in ABNF: text with `{{ parameter | function }}` tags, the function names, escaping a tag. Expected to force decisions the prose never made (which characters a parameter name may have, whether the spaces inside a tag are required, how escaping meets everything else); each becomes a question or a ToLook.
-      - [ ] A way to check the fixtures against the `.httpt` grammar in CI, as `resolvedProblem` does for `.httpt-r`.
+      - [x] `.httpt`: [httpt.abnf](httpt.abnf) (2026-12-26), in ABNF. It covers the templating layer only (where the tags are and how one is written), since a template need not look like an HTTP message: any part may come from a tag. `templateTags` in [js/packages/test-utils/index.js](js/packages/test-utils/index.js) follows it, and [test-fixtures/verify.js](test-fixtures/verify.js) runs it over every fixture template and checks that the tags it finds are exactly the entries of the map with an `original-length` above 0. Error fixtures `033-error-unclosed-tag` and `034-error-unknown-function`.
+        - *Choices the grammar forced*, each open to change:
+          - [ ] *A parameter name* starts with a letter and continues with letters, digits, `-` and `_`. No dots, so no path into a nested value (`user.name`), and a data key with other characters can't be named.
+          - [ ] *Spaces inside a tag* are optional (`{{user-id|url}}`), spaces and tabs only: a tag stays on one line.
+          - [ ] *At least one function*: `{{ user-id }}` is a syntax error, following "`raw` is mandatory for all direct injections".
+          - [ ] *The function names are listed in the grammar*, lower case only, so an unknown function is a syntax error and a new built-in changes the grammar.
+          - [ ] *No function arguments*: section 2.3 shows `function-two(arg-one, arg-two)`, but no built-in takes any, so the grammar has no form for them until one does.
+          - [ ] *A string literal has no escape sequences*: single or double quotes, and to write one kind of quote the other kind goes around it. A text with both kinds needs two tags or a raw block.
+          - [ ] *The raw block markers are exact*: `{{- raw -}}` and `{{- endraw -}}`, one space at each place. A raw block can't hold its own closing marker.
+          - [ ] *`}}` outside a tag is ordinary text*, so a JSON body may end with `}}`; `{{` always opens a tag or a raw block.
+        - [ ] *A raw block and the map*: the markers are removed from the output, so each should make a map entry with a `hydrated-length` of 0. Not specified, and no fixture has a raw block or a string literal.
+        - [ ] *`TemplateSyntaxError` from the hydrator*: Appendix A named it for static analysis only; the fixtures now expect the hydrator to throw it too.
       - [ ] As each definition lands, take the matching prose out of [incubation.md](incubation.md).
     - *Verbs: the transformations between artifacts* stay prose, since a grammar can't say "drop the final newline" or "the map must fit both texts": `hydrate` (template and data to `.httpt-r` and a map), `parse` (`.httpt-r` to an IR), `dispatch` (an IR to a request).
     - *Then three documents*, replacing [incubation.md](incubation.md):

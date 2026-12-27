@@ -99,13 +99,18 @@ At its core, the structure of an `.httpt` file is **modeled after** the standard
 
 ### 2.3 Templating Syntax
 
+Where the tags are in a template and how one is written is defined by the grammar in [httpt.abnf](httpt.abnf), written in ABNF. It covers the templating layer only: a template need not look like an HTTP message, since any part of it may come from a tag. The hydrated text must, and [httpt-r.abnf](httpt-r.abnf) defines that.
+
 Templates use a linear processing workflow based on data injection and transformations. The basic syntax is:
 `{{ parameter | function-name }}`
 
 To apply multiple transformations, chain them using the pipe operator (`|`). Functions are processed from left to right:
 `{{ parameter | function-one | function-two(arg-one, arg-two) }}`
 
-* Parameters refer to keys in the data context (e.g., `user-id`).
+* Parameters refer to keys in the data context (e.g., `user-id`). A name starts with a letter and continues with letters, digits, `-` and `_`.
+* A tag has at least one function, stays on one line, and may be written without the spaces: `{{user-id|url}}`.
+* A `}}` outside a tag is ordinary text, so a JSON body may end with `}}`. A `{{` always opens a tag or a raw block *(see Section 2.4.4)*.
+* No built-in function takes arguments yet, so the grammar has no form for them; the chained example above shows the intended shape.
 * Functions are specific transformations applied to the data before injection into the HTTP stream.
 
 ### 2.4 Built-in Escaping Options
@@ -767,6 +772,6 @@ If you are interested in building out execution clients, contributing to the par
 
 * **`BodyConflictError`**: Thrown during the Hydration stage when `data.body` is provided but the source `.httpt` template also describes a body of its own: it contains non-whitespace characters after its double-newline boundary, or a `:httpt-body-type:` pseudo-header.
 * **`HttpSyntaxError`**: Thrown during the Parse stage when the hydrated `.httpt-r` text is not well formed by the grammar in [httpt-r.abnf](httpt-r.abnf): for example a Request-Line with a space in its target or an absolute URI as its target, a header line without a colon, or an unknown `:httpt-body-type`. It points back to the position in the source `.httpt` through the Index Shift Map.
-* **`TemplateSyntaxError`**: Thrown during static analysis when the `.httpt` syntax is malformed (e.g., unclosed brackets, unrecognized functions, illegally nested tags), indicating the exact line and character index of the error.
+* **`TemplateSyntaxError`**: Thrown during static analysis, and by the Hydration stage when it meets the same fault, when the `.httpt` text is not well formed by the grammar in [httpt.abnf](httpt.abnf) (e.g., unclosed brackets, unrecognized functions, illegally nested tags), indicating the exact line and character index of the error.
 * **`MissingArgumentError`**: Thrown during static analysis when the template requires a variable that is not provided in the expected contract.
 * **`UnexpectedArgumentError`**: Thrown during static analysis when the expected contract provides a variable that the template never uses.

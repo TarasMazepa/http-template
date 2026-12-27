@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { describe, it } = require('node:test');
 const assert = require('node:assert');
-const { E2E_DIR, getFixtureBaseNames, mapProblem, resolvedProblem } = require('../js/packages/test-utils/index.js');
+const { E2E_DIR, getFixtureBaseNames, mapProblem, resolvedProblem, templateTags } = require('../js/packages/test-utils/index.js');
 
 describe('E2E Matrix Validation', () => {
   it('should verify all required files exist and are well-formed', () => {
@@ -115,6 +115,28 @@ describe('E2E Matrix Validation', () => {
         continue;
       }
       if (problem) assert.fail(`${base}.httpt-r: ${problem}`);
+    }
+  });
+
+  it('.httpt is well formed by the grammar in httpt.abnf, and its tags are the ones the map names', () => {
+    for (const base of getFixtureBaseNames()) {
+      const { tags, problem } = templateTags(fs.readFileSync(path.join(E2E_DIR, `${base}.httpt`), 'utf-8'));
+      // A fixture for a TemplateSyntaxError holds a template the grammar must refuse.
+      const errorPath = path.join(E2E_DIR, `${base}.error.json`);
+      const error = fs.existsSync(errorPath) ? JSON.parse(fs.readFileSync(errorPath, 'utf-8')) : null;
+      if (error && error.name === 'TemplateSyntaxError') {
+        if (!problem) assert.fail(`${base}.httpt: expected a template the grammar refuses, but it is well formed`);
+        continue;
+      }
+      if (problem) assert.fail(`${base}.httpt: ${problem}`);
+
+      // Every tag makes one map entry, at the tag's place and of the tag's length.
+      const mapPath = path.join(E2E_DIR, `${base}.httpt-map`);
+      if (!fs.existsSync(mapPath)) continue;
+      const fromMap = JSON.parse(fs.readFileSync(mapPath, 'utf-8'))
+        .filter((entry) => entry['original-length'] > 0)
+        .map((entry) => [entry['original-start'], entry['original-length']]);
+      assert.deepStrictEqual(fromMap, tags.map((tag) => [tag.start, tag.length]), `${base}: the map's entries are not the template's tags`);
     }
   });
 });

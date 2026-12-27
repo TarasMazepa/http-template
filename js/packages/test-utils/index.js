@@ -191,6 +191,50 @@ function resolvedProblem(text) {
   return null;
 }
 
+/**
+ * Reads a source template by the grammar in httpt.abnf.
+ * Written by hand from the grammar; keep the two in step.
+ * @param {string} text - The contents of a .httpt file.
+ * @returns {{ tags: { start: number, length: number, parameter: string, literal: boolean, functions: string[] }[], problem: string | null }}
+ *   The tags found, in order (raw blocks are not tags), and what is wrong with the template, or null.
+ */
+function templateTags(text) {
+  const NAME = '[A-Za-z][A-Za-z0-9_-]*';
+  const LITERAL = `'[^'\\r\\n]*'|"[^"\\r\\n]*"`;
+  const FUNCTION = 'raw|url|json-value|json-string|json-key|stream-as-base64|stream-as-utf8|stream-as-is';
+  const TAG = new RegExp(`\\{\\{[ \\t]*(${NAME}|${LITERAL})((?:[ \\t]*\\|[ \\t]*(?:${FUNCTION})(?![A-Za-z0-9_-]))+)[ \\t]*\\}\\}`, 'y');
+  const RAW_OPEN = '{{- raw -}}';
+  const RAW_CLOSE = '{{- endraw -}}';
+  const tags = [];
+  const where = (index) => `line ${text.slice(0, index).split('\n').length}, index ${index}`;
+  let i = 0;
+  while (true) {
+    const open = text.indexOf('{{', i);
+    if (open === -1) return { tags, problem: null };
+    if (text.startsWith(RAW_OPEN, open)) {
+      const close = text.indexOf(RAW_CLOSE, open + RAW_OPEN.length);
+      if (close === -1) return { tags, problem: `${where(open)}: a raw block is not closed with ${RAW_CLOSE}` };
+      i = close + RAW_CLOSE.length;
+      continue;
+    }
+    TAG.lastIndex = open;
+    const m = TAG.exec(text);
+    if (!m) {
+      const line = text.slice(open).split(/\r?\n/)[0];
+      return { tags, problem: `${where(open)}: not a tag: ${JSON.stringify(line.slice(0, 60))}` };
+    }
+    const literal = /^['"]/.test(m[1]);
+    tags.push({
+      start: open,
+      length: m[0].length,
+      parameter: literal ? m[1].slice(1, -1) : m[1],
+      literal,
+      functions: m[2].split('|').slice(1).map((f) => f.trim()),
+    });
+    i = open + m[0].length;
+  }
+}
+
 function getFixtureBaseNames() {
   const files = fs.readdirSync(E2E_DIR);
   return files.filter(f => f.endsWith('.httpt')).map(f => f.replace('.httpt', ''));
@@ -277,4 +321,4 @@ function normalizeForEchoServer(expectedIR, serverIR, adapterName) {
   }
 }
 
-module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames, isResponseIr, mapProblem, resolvedProblem };
+module.exports = { E2E_DIR, createEchoServer, binarizeIr, loadE2eFixtures, normalizeForEchoServer, getFixtureBaseNames, isResponseIr, mapProblem, resolvedProblem, templateTags };

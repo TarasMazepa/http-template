@@ -1,0 +1,2 @@
+GET /api/users/{{ user-id | shout }}
+Host: api.example.com
