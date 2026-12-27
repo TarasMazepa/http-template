@@ -669,6 +669,21 @@ Developers can enforce a strict "Data Contract" by providing an array of expecte
   * **Missing Arguments:** If the template requires a variable (e.g., `{{ user-id | url }}`) that is *not* in the expected contract, it throws a `MissingArgumentError` (see Appendix A).
   * **Extra Arguments:** If the expected contract provides a variable (e.g., `"api-key"`) that the template *never uses*, it throws an `UnexpectedArgumentError` (see Appendix A).
 
+**Paths.** A parameter may be a path into a nested value, such as `{{ user.id | url }}` *(see Section 2.3)*. The contract treats the two levels differently:
+
+  * **The first name is checked strictly.** The two errors above compare first names: `user` for `user.id`. These are the top-level keys of the data, which is what a caller passes.
+  * **The rest of a path is checked only when the contract spells paths out, and only warns.** An expected entry may itself be a path (`"user.id"`). For a first name that the contract lists with paths, a path the template uses and the contract does not list, or one the contract lists and the template never uses, is a *warning*: it is returned, not thrown. A first name listed alone (`"user"`) asks for no check below it.
+
+`verifyContract` returns the list of warnings, empty when there are none. Given a template with `{{ user.id | url }}` and `{{ user.tags.0 | url }}`:
+
+| Expected contract | Result |
+|---|---|
+| `["user"]` | No error, no warning. |
+| `["user.id", "user.tags.0"]` | No error, no warning. |
+| `["user.id"]` | A warning: `user.tags.0` is used and not listed. |
+| `["user.id", "user.tags.0", "user.name"]` | A warning: `user.name` is listed and never used. |
+| `["account"]` | `MissingArgumentError` for `user`, `UnexpectedArgumentError` for `account`. |
+
 #### 6.2.3 Example SDK Usage
 
 The verifier is designed to be run during initialization or CI/CD pipelines, completely bypassing the Hydrate and Parse stages.
@@ -686,8 +701,9 @@ Authorization: Bearer {{ auth-token | raw }}
 const expectedArguments = ["user-id", "auth-token"];
 
 try {
-  // Returns true if the template syntax is perfect AND the arguments match exactly
-  verifyContract(template, expectedArguments);
+  // Throws if the syntax is malformed or the first names do not match exactly.
+  // Returns the warnings about nested paths: an empty list here.
+  const warnings = verifyContract(template, expectedArguments);
 } catch (error) {
   if (error.name === 'MissingArgumentError') {
     console.error(`Template requires parameters you didn't provide: ${error.missing}`);
