@@ -379,6 +379,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *A wrapper is a pure function*, so a fixture can pin it down: an IR in, the expected arguments or command line out. An adapter that sends could never be tested that way.
       - [ ] *The scheme* has to reach the wrapper from the caller, as it is not in the IR.
       - [ ] *The command line*: the goal of a tool used like curl would become a tool that prints the IR, or prints the curl command, and leaves running it to the shell.
+      - *The command line is the part the owner wants most* (2026-12-27: "actually cli is what would be great"). It is also the cheapest way to reach every language: one program, written once, that any language can run and read the IR from as JSON, before a library exists in that language. Its commands and flags are not being designed yet.
+      - [ ] *A stream on the command line*: a file path or standard input stands for a stream in the data; how that is written is open.
       - [ ] *Section 5 of [incubation.md](incubation.md)* describes execution adapters that send; it would be reworded to wrappers if this is taken.
     - **Related**: **ToLook 4**, **ToLook 11**, **ToLook 12**.
 
