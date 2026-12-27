@@ -48,7 +48,7 @@ What happens to an IR after `parse` (sending it, or handing it to an HTTP client
 
 - **TPL-1** A template is well formed when it fits the grammar in [httpt.abnf](httpt.abnf) and the rules below. One that does not is a `TemplateSyntaxError`. *Fixtures: 033, 034.*
 - **TPL-2** The grammar covers the tags only. A template need not look like an HTTP message, because any part of it, the whole first line included, may come from a tag. *Fixtures: 011.*
-- **TPL-3** `{{` always opens a tag. A `}}` outside a tag, and a single `{`, are ordinary text. *No fixture.*
+- **TPL-3** `{{` always opens a tag. A `}}` outside a tag, and a single `{`, are ordinary text. Text that needs a literal `{{` writes it as a string literal, `{{ '{{' | raw }}`, so `{{ '{{' | raw }} id | raw }}` hydrates to the text `{{ id | raw }}`. *No fixture.*
 - **TPL-4** A tag is `{{ parameter | function }}`: one parameter, then one or more functions, each after a `|`. A tag with no function is not well formed. The spaces and tabs inside a tag are optional. A tag stays on one line. *Fixtures: 001, 033.*
 - **TPL-5** A parameter is a path or a string literal.
   - A path is one or more names joined by dots, where a part after the first may be a number: `user-id`, `user.address.city`, `user.tags.0`. A name starts with a letter and continues with letters, digits, `-` and `_`. *Fixtures: 035.*
