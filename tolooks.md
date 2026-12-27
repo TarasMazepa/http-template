@@ -352,6 +352,17 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *One line*: a tag stays on one line today, so a long comment is several tags.
     - **Related**: **ToLook 11**, **ToLook 13**.
 
+- [ ] **15. Plugins: Steps That Change a Message on Its Way**
+  - **Tags**: spec, ir
+  - **Idea**: A way to add steps of one's own to the pipeline, such as minimizing a JSON body. A thought, raised 2026-12-26 for fun; nothing is being designed.
+  - **Context**: The owner asked whether it would be a plugin system, a pseudo-header or a function.
+  - **Investigation**:
+    - *The example is already covered*: a body marked `:httpt-body-type: json` is parsed into the IR as a value, and the adapter writes it out again with the language's own JSON writer, which leaves out the whitespace. A JSON body is minimized on the way without anyone asking.
+    - *The IR is the natural place for a plugin*: a step that takes an IR and gives back an IR, run between `parse` and `dispatch`. It needs no syntax in the template, works the same in every language, and can do anything to a message: sign it, add a header, compress a body.
+    - *As a function in a tag* it would change one value, not the message, and every implementation in every language would need the same function under the same name, which is the opposite of a plugin.
+    - *As a pseudo-header* it would make the template name code that has to exist wherever the template runs, so the template stops being portable.
+    - **Related**: **ToLook 13**, **ToLook 14**.
+
 ## Related Documentation
 
 - [agents.md](agents.md) — Agent guidelines and ToLooks rules.
