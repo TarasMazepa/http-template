@@ -248,7 +248,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
           - [ ] *The map takes the body whole*: one entry from the empty line that ends the head to the end of the template, with nothing in its place. An error inside such a body can't be pointed back at the template through the map. The other way, positions that count into the output stream, would make the map describe two outputs.
           - [ ] *Two arrays of streams, both counted from 0*: `{ "provided": 0 }` in the data is the photo, in the IR it is the assembled body.
         - [ ] *What the real case showed and the fixture does not cover*:
-          - The length of a streamed body is not known before it is sent, so there is no `Content-Length`: the adapters send it chunked (`fetch` needs `duplex: 'half'`), and some servers refuse a chunked request.
+          - *Streamed or buffered is the execution's choice* (decided 2026-12-26, section 4.4). The length of a streamed body is not known before it is sent, so there is no `Content-Length`; some servers refuse that, some clients cannot stream a request, and a retry needs the body twice. The spec is written for streaming so that it never needs a rewrite, not to require it: an adapter may buffer a `provided` body, with an option to turn streaming on or off.
+          - [ ] *The option has no name yet*, and neither `dispatchFetch` nor `dispatchCurl` has it. Which is the default, streaming or buffering, is open too.
           - A prompt kept in a file would be a stream of text inside a JSON string: `stream-as-utf8` followed by `json-string`. Whether a stream function can be followed by an escaping one, and stay a stream, is not specified.
           - Base64 needs no JSON escaping, so `stream-as-base64` inside a JSON string is safe as it is.
           - `stream-as-utf8`, `stream-as-is`, a stream in the head, two streams in one body and multipart still have no fixture.
