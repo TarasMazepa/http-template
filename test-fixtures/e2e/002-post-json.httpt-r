@@ -4,6 +4,6 @@ Authorization: Bearer abc123xyz
 Content-Type: application/json
 
 {
-  "user preferences": { "theme": "dark", "notifications": false },
+  "user preferences": {"theme":"dark","notifications":false},
   "name": "Generic User"
 }

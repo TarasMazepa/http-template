@@ -263,13 +263,23 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
         - *`json-key` stays* (decided 2026-12-26), though it escapes exactly as `json-string` does: it says what the author means, and costs one name for the same function. Section 2.4.2 now says so.
         - [ ] No fixture has a string literal.
         - [ ] *`TemplateSyntaxError` from the hydrator*: Appendix A named it for static analysis only; the fixtures now expect the hydrator to throw it too.
-      - [ ] As each definition lands, take the matching prose out of [incubation.md](incubation.md).
+      - [x] As each definition lands, take the matching prose out of [incubation.md](incubation.md): done with [contracts.md](contracts.md) (2026-12-27), see below.
     - *Verbs: the transformations between artifacts* stay prose, since a grammar can't say "drop the final newline" or "the map must fit both texts": `hydrate` (template and data to `.httpt-r` and a map), `parse` (`.httpt-r` to an IR), `dispatch` (an IR to a request).
     - *Then three documents*, replacing [incubation.md](incubation.md):
-      - [ ] `contracts.md`, for an implementer, human or AI: the definition files and the strict rules of each transformation, the low-level API, the errors. First, since fixtures and implementations depend on it. The IR part must stand alone, for someone who writes IR files without the pipeline.
+      - [x] [contracts.md](contracts.md) (2026-12-27), for an implementer, human or AI: the definition files and the strict rules of each transformation, the low-level API, the errors. First, since fixtures and implementations depend on it. The IR part must stand alone, for someone who writes IR files without the pipeline.
       - [ ] `guide.md`, for someone who wants to use it: a template and its data, the functions, injection, the examples, running it with `fetch` or `curl`.
       - [ ] `how-it-works.md`, for someone curious or evaluating: the pipeline as a story, why `.httpt-r` and the map exist, the design notes, future explorations.
-    - [ ] *Rule IDs*: give each rule in `contracts.md` a short ID and have each fixture name the rules it tests, so the test matrix becomes "rule to fixtures" and shows which rules have no fixture. That is the input an agent needs to implement test-first in any language.
+    - [x] *Rule IDs* (2026-12-27, the other way round: each rule names its fixtures, see below): give each rule in `contracts.md` a short ID and have each fixture name the rules it tests, so the test matrix becomes "rule to fixtures" and shows which rules have no fixture. That is the input an agent needs to implement test-first in any language.
+    - *What [contracts.md](contracts.md) is* (2026-12-27), each choice open to change:
+      - *It stops at the IR.* Templates, data, functions, `hydrate`, the map, `parse`, the IR, static analysis and errors. Sending is left out until **ToLook 16** is decided.
+      - *Rule IDs* by chapter (`TPL`, `DAT`, `FUN`, `HYD`, `MAP`, `PAR`, `IR`, `VER`, `ERR`, `PIP`). Each rule names the fixtures that test it or says "no fixture", and [test-fixtures/verify.js](test-fixtures/verify.js) checks that every fixture named exists and every fixture is named. The fixtures do not name rules; one direction is enough to see the gaps.
+      - *Rules with no fixture today*: `TPL-3`, string literals (`TPL-5`, `HYD-5`), `DAT-5`, `FUN-7`, `FUN-8`, `HYD-11`, `MAP-7`, and all of `VER`. `\r\n` line endings have none either.
+      - *Chapter 11 lists 19 things with no rule yet* (`OPEN-1` to `OPEN-19`), found by trying to state each rule exactly: what `url` leaves alone, what functions do with values that are not strings or numbers, what a `data.body` of `text`, `json` or `base64` writes, the unit the map counts in, an empty body, error names for stream faults, and others. Each is to be settled and moved into a rule.
+      - *Removed from [incubation.md](incubation.md)*: sections 4.2, 4.3, 4.5, 6.2.1, 6.2.2 and Appendix A whole, and the rules inside 1.2, 4.6 and 4.8. Their headings stay and point to the rules, so section numbers did not change. Sections 2 and 3 still repeat rules, mixed with how-to and design notes; they go when `guide.md` and `how-it-works.md` are written.
+      - *Two disagreements it exposed, fixed*:
+        - *`json-value` in fixture `002-post-json`* expected the object with the spacing of the data file (`{ "theme": "dark", ... }`), which no implementation can give once the data is parsed. Example 5.1 of the specification writes it compactly. Rule `FUN-3` now says compact, keys in the data's order, and the fixture's `.httpt-r`, map and IR follow.
+        - *"O(1) body handoff"* in section 1.2 said the parser never reads a body, while every fixture with a `text`, `json` or `base64` body has it inside the IR. `PAR-17` and `PAR-19`: only a `provided` body is passed on unread.
+      - *Stated from the fixtures, not from the old text*: a request with no `Host` header has a `host` of `""` (`PAR-15`, fixture `013`); injected headers make one map entry together (`MAP-4`); how a position is pointed back through the map (`MAP-7`); `hydrate` reports a `TemplateSyntaxError` before any output (`HYD-1`).
     - *Not a move*: many paragraphs mix all three kinds and must be pulled apart, so it can't be checked line by line as the regrouping was. One pull request per step.
     - **Related**: **ToLook 9** (rewording inside the current file; this replaces most of it), **ToLook 6**.
 
@@ -381,7 +391,7 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - [ ] *The command line*: the goal of a tool used like curl would become a tool that prints the IR, or prints the curl command, and leaves running it to the shell.
       - *The command line is the part the owner wants most* (2026-12-27: "actually cli is what would be great"). It is also the cheapest way to reach every language: one program, written once, that any language can run and read the IR from as JSON, before a library exists in that language. Its commands and flags are not being designed yet.
       - [ ] *A stream on the command line*: a file path or standard input stands for a stream in the data; how that is written is open.
-      - [ ] *Section 5 of [incubation.md](incubation.md)* describes execution adapters that send; it would be reworded to wrappers if this is taken.
+      - [ ] *The parts of [incubation.md](incubation.md) about sending* (the Execute stage in 1.2, stream orchestration in 4.4, the scheme in 4.7, and 6.1 and 6.5 with the `dispatch*` adapters and `execute`) would be reworded to wrappers if this is taken. [contracts.md](contracts.md) stops at the IR for that reason. `build` in 6.5.2 is already the call that stops at the IR.
     - **Related**: **ToLook 4**, **ToLook 11**, **ToLook 12**.
 
 ## Related Documentation

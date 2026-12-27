@@ -4,7 +4,7 @@
 
 This document serves two purposes. The first half (**The Testing Matrix**) describes the dimensions and edge-cases that these test vectors evaluate. The second half (**Test Runner Specification**) defines the strict, technical contract for how any test runner must load, hydrate, and validate these files.
 
-This directory contains the test vectors for the **Parse Stage** of the [HTTP Template](../../incubation.md) processing workflow.
+This directory contains the test vectors for the `hydrate` and `parse` stages of HTTP Template. The rules they test are in [../../contracts.md](../../contracts.md), where each rule names the cases that test it.
 
 ## Multistep Verification
 These fixtures are designed for granular or full-lifecycle testing:
@@ -108,4 +108,4 @@ A complete test case consists of these files (the stream file only when the case
 
 ### Master Specification Rules (Hardened Logic)
 
-The test runner must strictly enforce the Stream Reference Validation and Orchestration rules defined in the core specification (`../../incubation.md` Sections 4.3 and 4.4).
+The test runner must strictly enforce the rules for stream references and for streams in [../../contracts.md](../../contracts.md): **DAT-4**, **DAT-5** and **HYD-11** to **HYD-15**.

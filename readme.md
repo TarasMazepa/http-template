@@ -44,7 +44,8 @@ Design points worth keeping:
 
 | Document | Content |
 | --- | --- |
-| [incubation.md](incubation.md) | The specification, one chapter per format: overview, `.httpt`, `.httpt-r` and the map, `.httpt-ir` (chapter 4, the one to read for writing or reading IR files), examples, the SDK. |
+| [contracts.md](contracts.md) | The strict rules, for whoever implements it: what each stage takes, gives back and refuses, rule by rule, each rule with an ID and the fixtures that test it. Chapter 8 is the one to read for writing or reading IR files. Its last chapter lists what is not yet specified. |
+| [incubation.md](incubation.md) | The older specification, now without the rules that moved to [contracts.md](contracts.md): how to write a template, the design notes, examples, and the parts about sending a request. |
 | [incubation-js.md](incubation-js.md) | Design of the JavaScript SDK's streaming `hydrate`. |
 | [httpt-ir.schema.json](httpt-ir.schema.json) | The definition of an `.httpt-ir` file, as a JSON Schema, for checking IR files in any language. |
 | [httpt-map.schema.json](httpt-map.schema.json) | The definition of an `.httpt-map` file, as a JSON Schema. |

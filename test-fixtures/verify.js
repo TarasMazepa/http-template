@@ -118,6 +118,26 @@ describe('E2E Matrix Validation', () => {
     }
   });
 
+  it('contracts.md names only fixtures that exist, and every fixture is named by a rule', () => {
+    const contracts = fs.readFileSync(path.join(__dirname, '../contracts.md'), 'utf-8');
+    const numbers = new Set(getFixtureBaseNames().map((base) => base.slice(0, 3)));
+    const cited = new Set();
+    // A rule names its cases as "*Fixtures: 001, 002.*", or in the Fixtures column of a table.
+    const lists = [...contracts.matchAll(/\*Fixtures: ([^*]*)\*/g)].map((m) => m[1]);
+    for (const line of contracts.split('\n')) {
+      const cells = line.split('|');
+      if (cells.length > 2 && /^ [0-9]{3}(, [0-9]{3})* $/.test(cells[cells.length - 2])) lists.push(cells[cells.length - 2]);
+    }
+    for (const list of lists) {
+      for (const number of list.match(/\b[0-9]{3}\b/g) || []) {
+        if (!numbers.has(number)) assert.fail(`contracts.md names fixture ${number}, which does not exist`);
+        cited.add(number);
+      }
+    }
+    const unnamed = [...numbers].filter((number) => !cited.has(number)).sort();
+    assert.deepStrictEqual(unnamed, [], 'fixtures that no rule in contracts.md names');
+  });
+
   it('.httpt is well formed by the grammar in httpt.abnf, and its tags are the ones the map names', () => {
     for (const base of getFixtureBaseNames()) {
       const { tags, problem } = templateTags(fs.readFileSync(path.join(E2E_DIR, `${base}.httpt`), 'utf-8'));
