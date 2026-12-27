@@ -1,0 +1,5 @@
+POST /api/v1/chat/completions
+Host: api.example.com
+Authorization: Bearer token123
+Content-Type: application/json
+:httpt-body-type: provided

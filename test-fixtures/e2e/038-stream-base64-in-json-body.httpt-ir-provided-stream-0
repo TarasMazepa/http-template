@@ -1,0 +1,10 @@
+{
+  "model": "example/vision-1",
+  "messages": [{
+    "role": "user",
+    "content": [
+      { "type": "text", "text": "Which words are on this photo?\nAnswer in two lines, \"correct\" first." },
+      { "type": "image_url", "image_url": { "url": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQAB/9k=" } }
+    ]
+  }]
+}

@@ -64,7 +64,7 @@ The execution of an .httpt file consists of three stages: Hydrate, Parse, and Ex
   * **Input:** Consumes either a file stream or an in-memory string, reading it character-by-character.
   * **Output:** Writes in-place, outputting either directly to a hydrated `.httpt-r` file ("Resolved") or streaming directly into the downstream parser.
   * **Performance:** Achieves O(1) memory overhead since it does not build intermediate data structures for the template logic.
-  * **Source Mapping:** The Index Shift Map is generated effortlessly on the fly during this single pass by tracking the integer differences between a `read-cursor` and a `write-cursor` whenever the output departs from the source. That happens in two cases, and each makes one entry: a `{{ parameter | function-name }}` tag is resolved (`original-length` is the tag's length), or text is injected from `data.headers` or `data.body` *(see Sections 2.6 and 2.7)* (`original-length` is `0`, at the place of injection; headers and a body make an entry each). Outside the entries, `.httpt` and `.httpt-r` are identical, character for character.
+  * **Source Mapping:** The Index Shift Map is generated effortlessly on the fly during this single pass by tracking the integer differences between a `read-cursor` and a `write-cursor` whenever the output departs from the source. That happens in three cases, and each makes one entry: a `{{ parameter | function-name }}` tag is resolved (`original-length` is the tag's length), or text is injected from `data.headers` or `data.body` *(see Sections 2.6 and 2.7)* (`original-length` is `0`, at the place of injection; headers and a body make an entry each), or a body that holds a stream is moved to the output stream *(see Section 2.4.3)* (`hydrated-length` is `0`, and `original-length` is the rest of the template). Outside the entries, `.httpt` and `.httpt-r` are identical, character for character.
 * **Parse Stage Mechanism (Parser)** / Deconstructs / the hydrated `.httpt-r` string or stream using a fast parser designed for a strict subset of HTTP.
   * **Separation of Head and Body:** The parser scans the hydrated string or stream strictly for the first double newline (`\r\n\r\n` or `\n\n`). Everything before is the Head; everything after is the Body. *(See Design Note: Line Endings in Section 3.2 for rationale).* If the parser reaches the End of File (EOF) before encountering a double newline, it must gracefully finalize the Head state and assume the request has no body.
   * **The Final Newline:** A text file ends with a newline, and that last newline ends the file, not the body. If the text after the boundary ends with a line ending, the parser drops exactly one, so a `.httpt-r` whose last line is `hello` has the body `hello`. A body that really ends with a newline is written with an empty line after it. This matters for a `text` body; in a `json` or `base64` body, surrounding whitespace carries no meaning.
@@ -137,6 +137,7 @@ These functions are 'Streaming Transformations' that operate on the `StreamDefin
 * **stream-as-base64 Mechanism** / Encodes / the binary content of a stream into a Base64 string, ideal for JSON image uploads (`{{ path | stream-as-base64 }}`).
 * **stream-as-utf8 Mechanism** / Reads / a stream and ensures the content is encoded as UTF-8 in the request body. Useful for injecting external text, GraphQL queries, or XML.
 * **stream-as-is Mechanism** / Streams / the stream as a raw binary payload, bypassing text encoding. This is used for `multipart/form-data` uploads or binary body transfers.
+* **A body that holds a stream is itself a stream.** When a tag in the body reads a stream, the hydrator does not write the body into the `.httpt-r` text at all: that would hold the whole stream in memory as text. It writes the head, adds the pseudo-header `:httpt-body-type: provided`, and hands the body over as one output stream: the body's text with its other tags resolved, and each stream's bytes (encoded as its function says) at the place of its tag. The IR's body is then `{ "provided": 0 }`. In the Index Shift Map this is one entry that takes the template's body whole, from the empty line that ends the head, and puts nothing in its place; the tags inside it get no entries of their own.
 * **multipart/form-data (Note):** Multipart requests are single HTTP requests. The body is divided into multiple sections, separated by a `boundary` string defined in the `Content-Type` header.
 
 #### 2.4.4 Escaping Template Tags
@@ -339,6 +340,8 @@ The following rules dictate how streams are handled during execution:
 * **Materialization (Metadata):** Any stream used in Request-Line or Headers MUST be buffered into memory (materialized) during hydration. If the stream is too large, throw an error.
 * **Concatenation (Body):** Any streams used in the Body MUST be concatenated via a streaming pipeline (O(1) memory) and piped directly to the network socket.
 
+**Streaming is made possible, not required.** The formats and the pipeline are built so that a large body never has to be held in memory, and so that nothing needs rewriting when it must not be. Whether a given request is in fact sent as a stream is a choice of the execution, not of the template, the data or the IR, and there are good reasons to buffer instead: a server that refuses a request without a `Content-Length`, a client that cannot stream a request body, or a retry, which needs the body a second time. An execution adapter may therefore read a `provided` body whole into memory before sending. How that choice is offered to a caller is left to each execution adapter. Between the stages a body is always passed along as a stream: `hydrate` hands it to `parse`, and `parse` to the adapter, without reading it. If it is buffered at all, that happens once, in the adapter, just before sending. The `.httpt-r`, `.httpt-map` and `.httpt-ir` files mark where one stage ends and the next begins; a running program holds them in memory and writes none of them, and they exist as files for fixtures and for looking at what a stage produced. Nothing in the specification changes with that choice: the same template, data and IR serve both.
+
 ### 4.5 IR JSON Schema
 
 The JSON object represents the fully resolved message, stripped of all internal parsing artifacts. It has exactly one of `method` (a request) and `status` (a response); *see Section 4.6*.
@@ -482,12 +485,18 @@ const resolved = hydrate(template, data, [ fileStream ]);
 ```
 
 **`.httpt-r` (The Hydrated/Resolved Output before client execution)**
+
+The body holds a stream, so it is not written here *(see Section 2.4.3)*:
 ```http
 POST /v1/users/update HTTP/1.1
 Host: api.example.internal
 Authorization: Bearer abc123xyz
 Content-Type: application/json
+:httpt-body-type: provided
+```
 
+**The body, handed over as a stream**
+```json
 {
   "user preferences": {"theme":"dark","notifications":false},
   "name": "Generic User",
@@ -530,17 +539,16 @@ const resolved = hydrate(template, data, [ fileStream ]);
 PUT /api/documents/user%20uploads/report%20%231.pdf HTTP/1.1
 Host: api.example.com
 Content-Type: application/octet-stream
-:httpt-body-type: base64
-
-JVBERi0xLjQKJ...
-
+:httpt-body-type: provided
 ```
+
+The body is the file's bytes, handed over as a stream and never written as text.
 
 ### 5.3 Example 3: Hydrated Requests to JSON
 
 *Note: The original template for this output was hydrated via the `hydrate(template, data, streams = [])` 3-argument signature.*
 
-Given the hydrated `.httpt-r` string from **Example 1**:
+Given a hydrated `.httpt-r` string whose body is JSON written in the text:
 
 ```http
 POST /v1/users/update HTTP/1.1

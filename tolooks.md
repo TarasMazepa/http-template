@@ -242,7 +242,24 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
           - [ ] *`}}` outside a tag is ordinary text*, so a JSON body may end with `}}`; `{{` always opens a tag.
         - *Raw blocks are tabled* (decided 2026-12-26) and are out of the spec and the grammar. A literal `{{` is written as `{{ '{{' | raw }}`, and a large text full of `{{` comes from the data through one tag, which also escapes it for where it lands. The old markers `{{- raw -}}` and `{{- endraw -}}` read, to someone who knows Jinja or Liquid, as a value named `raw` with whitespace trimmed; `{% raw %}` was rejected because a second opener would need its own escape. If a need shows up, the form to use is `{{ | open-raw }}` and `{{ | close-raw }}`: a tag without a parameter can't be taken for a value, and `{{` stays the only special sequence. Still to solve then: the map entries the markers make, and a block that holds its own closing marker.
         - *Streams in parameters stay* (decided 2026-12-26). Dropping the three `stream-as-*` functions was considered, as the hardest part to implement and one no fixture uses, and refused: streaming is the feature the owner values most. The case to keep in mind: a template for an image-recognition API that asks for three things, an API token, a model name and a photo as a stream, and writes the photo as Base64 inside a JSON body (`"{{ photo | stream-as-base64 }}"`) without holding it in memory.
-        - [ ] *That case has no fixture*, and neither has any stream in a parameter: every stream in the fixtures is a whole body under `data.body`. A fixture for it has to settle what the fixture files are (the bytes of a parameter's stream, as `*.httpt-ir-provided-stream-0` holds a body's) and what `.httpt-r` and the IR hold for a body that is partly a stream.
+        - [x] *That case has a fixture*: `038-stream-base64-in-json-body` (2026-12-26), shaped after a real call the owner makes to an image-recognition API: a token, a model, a prompt and a photo. What it settled, each open to change:
+          - *A body that holds a stream is not written to `.httpt-r`.* The hydrator adds `:httpt-body-type: provided`, the IR's body is `{ "provided": 0 }`, and the assembled body is the output stream. Examples 5.1 and 5.2 of the spec wrote the Base64 into the text, which is not streaming, and are corrected.
+          - *The files*: the input stream is `*.data.json-provided-stream-0`, as the fixtures readme already foresaw; the expected body is `*.httpt-ir-provided-stream-0`.
+          - [ ] *The map takes the body whole*: one entry from the empty line that ends the head to the end of the template, with nothing in its place. An error inside such a body can't be pointed back at the template through the map. The other way, positions that count into the output stream, would make the map describe two outputs.
+          - [ ] *Two arrays of streams, both counted from 0*: `{ "provided": 0 }` in the data is the photo, in the IR it is the assembled body.
+        - [ ] *What the real case showed and the fixture does not cover*:
+          - *Streamed or buffered is the execution's choice* (decided 2026-12-26, section 4.4). The length of a streamed body is not known before it is sent, so there is no `Content-Length`; some servers refuse that, some clients cannot stream a request, and a retry needs the body twice. The spec is written for streaming so that it never needs a rewrite, not to require it: an adapter may buffer a `provided` body, with an option to turn streaming on or off.
+          - [ ] *How an adapter decides* (the owner's order of questions, 2026-12-26), to settle when sending is implemented, per client:
+            - *First: can this client take a streamed body at all?* If not, the adapter buffers and there is nothing to choose.
+            - *Then: does the caller want it?* An option to turn streaming off (a server that needs `Content-Length`, retries).
+            - *What is known of the clients, to be checked when the work starts*:
+              - `fetch`: a stream as a request body needs `duplex: 'half'`. Node, Deno and Bun take it. Among browsers only the Chromium ones do, and only over HTTP/2 or HTTP/3; Firefox and Safari do not. So in a browser the adapter has to detect support and buffer without it. `dispatchFetch` sets `duplex: 'half'` today and never buffers.
+              - `curl`: `--data-binary @-` reads all of standard input into memory before it sends, with a `Content-Length`; `--upload-file -` sends standard input as it arrives, chunked. `dispatchCurl` uses the first, so today it pipes a stream in and curl buffers it.
+              - Dart's `HttpClient`: a request is a sink that takes a stream; it sends chunked unless a content length is set.
+          - *A thought for then, not a decision* (the owner's, 2026-12-26): a flag given at the start of an execution that asks to try to avoid buffering, a wish the adapter meets when its client can. The interface of the adapters (the flag, its name, the default, whether the caller is told) is not being designed now; the spec only says that the choice belongs to the execution.
+          - A prompt kept in a file would be a stream of text inside a JSON string: `stream-as-utf8` followed by `json-string`. Whether a stream function can be followed by an escaping one, and stay a stream, is not specified.
+          - Base64 needs no JSON escaping, so `stream-as-base64` inside a JSON string is safe as it is.
+          - `stream-as-utf8`, `stream-as-is`, a stream in the head, two streams in one body and multipart still have no fixture.
         - *`json-key` stays* (decided 2026-12-26), though it escapes exactly as `json-string` does: it says what the author means, and costs one name for the same function. Section 2.4.2 now says so.
         - [ ] No fixture has a string literal.
         - [ ] *`TemplateSyntaxError` from the hydrator*: Appendix A named it for static analysis only; the fixtures now expect the hydrator to throw it too.
@@ -334,6 +351,38 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *Quotes inside a comment* need the escape sequences of **ToLook 13**, or the other kind of quote around the text.
     - [ ] *One line*: a tag stays on one line today, so a long comment is several tags.
     - **Related**: **ToLook 11**, **ToLook 13**.
+
+- [ ] **15. Plugins: Steps That Change a Message on Its Way**
+  - **Tags**: spec, ir
+  - **Idea**: A way to add steps of one's own to the pipeline, such as minimizing a JSON body. A thought, raised 2026-12-26 for fun; nothing is being designed.
+  - **Context**: The owner asked whether it would be a plugin system, a pseudo-header or a function.
+  - **Investigation**:
+    - *The example is already covered*: a body marked `:httpt-body-type: json` is parsed into the IR as a value, and the adapter writes it out again with the language's own JSON writer, which leaves out the whitespace. A JSON body is minimized on the way without anyone asking.
+    - *The IR is the natural place for a plugin*: a step that takes an IR and gives back an IR, run between `parse` and `dispatch`. It needs no syntax in the template, works the same in every language, and can do anything to a message: sign it, add a header, compress a body.
+    - *As a function in a tag* it would change one value, not the message, and every implementation in every language would need the same function under the same name, which is the opposite of a plugin.
+    - *As a pseudo-header* it would make the template name code that has to exist wherever the template runs, so the template stops being portable.
+    - **Related**: **ToLook 13**, **ToLook 14**.
+
+- [ ] **16. A First Version That Stops at the IR**
+  - **Tags**: spec, ir, js-sdk
+  - **Idea**: The first version of the library could do `hydrate` and `parse` only, and hand the caller the finished IR. The caller sends it with whatever client they like. A thought, raised 2026-12-27; nothing is decided.
+  - **Context**: The owner's words: "initial version of http-template could just give the user materialized httpt-ir or similar so they can call whatever client they want?" It follows from the note that stages pass a body along as a stream and buffering happens once, just before sending.
+  - **Investigation**:
+    - *What it leaves out*: every adapter, and with them every question about one client (whether `fetch` can stream, what curl buffers, retries). Those are most of the per-language work that is not shared.
+    - *What stays*: the part that fixtures already pin down in full, template and data in, IR out, so an implementation can be called complete by the fixtures alone.
+    - *It suits recording as well* (**ToLook 4**): a project that only wants to keep or compare messages never needs to send one.
+    - [ ] *What the caller still has to do by hand*: join scheme, `host` and `uri` into a URL (the scheme is not in the IR), and turn the body into what their client takes (`text` as it is, `json` written out, `base64` decoded, `provided` read from the stream). Small, but the same few lines for everyone; they could be shown in the guide, or offered as helpers that send nothing.
+    - [ ] *"Materialized"*: with no stream in the data the IR is one self-contained JSON value. With a stream the caller gets the IR and a stream beside it; whether there is also a call that reads the stream in and returns an IR with a `base64` or `text` body is open.
+    - [ ] *The adapters already in `js/packages/core`* (`dispatch.js`) would become a companion, or examples, and not part of the first version.
+    - *And perhaps the last version too* (owner, 2026-12-27): "for each language/platform/http-client we could have a different kind of httpt-ir wrapper and maybe this should be the end of it? I do not want this to be a universal http client with all the headaches it invites."
+      - *A wrapper* turns an IR into what one client takes as a request (the arguments of `fetch`, a curl command line, a Dart `HttpClientRequest`) and sends nothing. The caller makes the call with their own client, so retries, timeouts, redirects, proxies, cookies, TLS and reading the response stay the client's business and never become this project's.
+      - *A wrapper is a pure function*, so a fixture can pin it down: an IR in, the expected arguments or command line out. An adapter that sends could never be tested that way.
+      - [ ] *The scheme* has to reach the wrapper from the caller, as it is not in the IR.
+      - [ ] *The command line*: the goal of a tool used like curl would become a tool that prints the IR, or prints the curl command, and leaves running it to the shell.
+      - *The command line is the part the owner wants most* (2026-12-27: "actually cli is what would be great"). It is also the cheapest way to reach every language: one program, written once, that any language can run and read the IR from as JSON, before a library exists in that language. Its commands and flags are not being designed yet.
+      - [ ] *A stream on the command line*: a file path or standard input stands for a stream in the data; how that is written is open.
+      - [ ] *Section 5 of [incubation.md](incubation.md)* describes execution adapters that send; it would be reworded to wrappers if this is taken.
+    - **Related**: **ToLook 4**, **ToLook 11**, **ToLook 12**.
 
 ## Related Documentation
 

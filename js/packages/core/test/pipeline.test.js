@@ -12,7 +12,7 @@ describe('Pipeline: Hydrate & Parse', () => {
       it(`should throw ${fixture.error.name} for ${nameToLog}`, { todo: true }, async () => {
         await assert.rejects(
           async () => {
-            const { resolved, bodyStream } = await hydrate(fixture.template, fixture.data);
+            const { resolved, bodyStream } = await hydrate(fixture.template, fixture.data, fixture.dataStreams);
             parse(resolved, bodyStream);
           },
           (err) => err.name === fixture.error.name
@@ -21,7 +21,7 @@ describe('Pipeline: Hydrate & Parse', () => {
       continue;
     }
     it(`should process ${nameToLog} correctly`, { todo: true }, async () => {
-      const { resolved, bodyStream } = await hydrate(fixture.template, fixture.data);
+      const { resolved, bodyStream } = await hydrate(fixture.template, fixture.data, fixture.dataStreams);
       const { ir } = parse(resolved, bodyStream);
       assert.deepEqual(ir, fixture.ir);
     });

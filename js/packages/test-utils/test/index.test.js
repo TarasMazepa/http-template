@@ -78,6 +78,17 @@ describe('Test Utilities', () => {
     assert.match(mapProblem('plain\n', 'other\n', []), /differs/);
   });
 
+  it('mapProblem accepts a body moved to a stream, and only from the end of the head', () => {
+    const template = 'POST /\nHost: h\n\n{"photo":"{{ photo | stream-as-base64 }}"}\n';
+    const resolved = 'POST /\nHost: h\n:httpt-body-type: provided\n';
+    const moved = (start) => [
+      { 'hydrated-start': 15, 'original-start': 15, 'hydrated-length': 27, 'original-length': 0 },
+      { 'hydrated-start': 42, 'original-start': start, 'hydrated-length': 0, 'original-length': template.length - start },
+    ];
+    assert.strictEqual(mapProblem(template, resolved, moved(15)), null);
+    assert.match(mapProblem(template, resolved, moved(16)), /differs|not exactly one tag|hydrated-start/);
+  });
+
   it('templateTags finds the tags of a well-formed template', () => {
     const text = 'GET /users/{{ user-id | url }}\nHost: {{host|raw}}\n\n{"a":{"b":"{{ name | json-string | raw }}"}}\n';
     const { tags, problem } = templateTags(text);

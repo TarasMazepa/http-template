@@ -129,7 +129,11 @@ function mapProblem(template, resolved, map) {
     }
     if (resolved.slice(hydrated, hydratedStart) !== literal) return `entry ${i}: the text before it differs between the two files`;
     const replaced = template.slice(originalStart, originalStart + originalLength);
-    if (originalLength > 0 && !new RegExp(`^${TAG.source}$`).test(replaced)) {
+    // A body that holds a stream is not written to the resolved text: one entry takes the rest of
+    // the template, from the empty line that ends the head, and puts nothing in its place.
+    const bodyMovedToStream = hydratedLength === 0 && originalLength > 0 && originalStart + originalLength === template.length &&
+      (originalStart === 0 || template[originalStart - 1] === '\n') && /^\r?\n/.test(replaced);
+    if (originalLength > 0 && !bodyMovedToStream && !new RegExp(`^${TAG.source}$`).test(replaced)) {
       return `entry ${i}: covers ${JSON.stringify(replaced)}, which is not exactly one tag`;
     }
     original = originalStart + originalLength;
@@ -285,7 +289,13 @@ function loadE2eFixtures() {
       }
     }
 
-    fixtures.push({ baseName, irFile, ir, error, streamContent, streamFilePath, template, data });
+    // The streams that the data refers to: <base>.data.json-provided-stream-<index>, in order of index.
+    const dataStreams = [];
+    while (fs.existsSync(path.join(E2E_DIR, `${baseName}.data.json-provided-stream-${dataStreams.length}`))) {
+      dataStreams.push(fs.readFileSync(path.join(E2E_DIR, `${baseName}.data.json-provided-stream-${dataStreams.length}`)));
+    }
+
+    fixtures.push({ baseName, irFile, ir, error, streamContent, streamFilePath, template, data, dataStreams });
   }
 
   return fixtures;

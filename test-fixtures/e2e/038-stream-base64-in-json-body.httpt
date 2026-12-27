@@ -1,0 +1,15 @@
+POST /api/v1/chat/completions
+Host: api.example.com
+Authorization: Bearer {{ api-token | raw }}
+Content-Type: application/json
+
+{
+  "model": "{{ model | json-string }}",
+  "messages": [{
+    "role": "user",
+    "content": [
+      { "type": "text", "text": "{{ prompt | json-string }}" },
+      { "type": "image_url", "image_url": { "url": "data:image/jpeg;base64,{{ photo | stream-as-base64 }}" } }
+    ]
+  }]
+}
