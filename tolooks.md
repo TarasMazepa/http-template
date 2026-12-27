@@ -249,7 +249,14 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
           - [ ] *Two arrays of streams, both counted from 0*: `{ "provided": 0 }` in the data is the photo, in the IR it is the assembled body.
         - [ ] *What the real case showed and the fixture does not cover*:
           - *Streamed or buffered is the execution's choice* (decided 2026-12-26, section 4.4). The length of a streamed body is not known before it is sent, so there is no `Content-Length`; some servers refuse that, some clients cannot stream a request, and a retry needs the body twice. The spec is written for streaming so that it never needs a rewrite, not to require it: an adapter may buffer a `provided` body, with an option to turn streaming on or off.
-          - [ ] *The option has no name yet*, and neither `dispatchFetch` nor `dispatchCurl` has it. Which is the default, streaming or buffering, is open too.
+          - [ ] *How an adapter decides* (the owner's order of questions, 2026-12-26), to settle when sending is implemented, per client:
+            - *First: can this client take a streamed body at all?* If not, the adapter buffers and there is nothing to choose.
+            - *Then: does the caller want it?* An option to turn streaming off (a server that needs `Content-Length`, retries).
+            - *What is known of the clients, to be checked when the work starts*:
+              - `fetch`: a stream as a request body needs `duplex: 'half'`. Node, Deno and Bun take it. Among browsers only the Chromium ones do, and only over HTTP/2 or HTTP/3; Firefox and Safari do not. So in a browser the adapter has to detect support and buffer without it. `dispatchFetch` sets `duplex: 'half'` today and never buffers.
+              - `curl`: `--data-binary @-` reads all of standard input into memory before it sends, with a `Content-Length`; `--upload-file -` sends standard input as it arrives, chunked. `dispatchCurl` uses the first, so today it pipes a stream in and curl buffers it.
+              - Dart's `HttpClient`: a request is a sink that takes a stream; it sends chunked unless a content length is set.
+          - [ ] *The option has no name yet.* Which is the default where both are possible, streaming or buffering, is open too.
           - A prompt kept in a file would be a stream of text inside a JSON string: `stream-as-utf8` followed by `json-string`. Whether a stream function can be followed by an escaping one, and stay a stream, is not specified.
           - Base64 needs no JSON escaping, so `stream-as-base64` inside a JSON string is safe as it is.
           - `stream-as-utf8`, `stream-as-is`, a stream in the head, two streams in one body and multipart still have no fixture.
