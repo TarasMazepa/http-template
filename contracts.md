@@ -80,7 +80,7 @@ A function takes the value before it and gives text. Functions in one tag apply 
 
 ## 5. Hydrate
 
-- **HYD-1** `hydrate` first checks the template against chapter 2 and throws a `TemplateSyntaxError` for one that is not well formed, before it gives any output. *Fixtures: 033, 034, 036.*
+- **HYD-1** `hydrate` reads the template once, from start to end, and writes as it reads. It fails at the first fault it meets, with the error for that fault: a `TemplateSyntaxError` for a tag that is not well formed (chapter 2), a `MissingArgumentError` (**HYD-4**) or a `BodyConflictError` (**HYD-10**). It does not look ahead for faults, so output written before the fault may already have been given; a caller discards it. *Fixtures: 033, 034, 036.*
 - **HYD-2** Text outside the tags is copied to the resolved text unchanged, line endings included. A template with no tags and nothing injected gives a resolved text identical to itself and an empty map. *Fixtures: 013, 016.*
 - **HYD-3** A tag is replaced by its value after its functions have been applied. *Fixtures: 001, 002.*
 - **HYD-4** The value of a path is found by going into the data one part at a time: a name is a key of an object, a number is a place in a list, counted from 0. When there is no value there (the key is absent, the value to step into is not an object or a list, the place is past the end of the list), `hydrate` throws a `MissingArgumentError`, at any depth. Nothing is ever written as empty text in place of a missing value. A key that is present with the value `null` is not missing. *Fixtures: 035, 037.*
@@ -223,7 +223,7 @@ An implementation gives each error the name below, in whatever way its language 
 
 | Name | Thrown by | When | Rules |
 | --- | --- | --- | --- |
-| `TemplateSyntaxError` | `hydrate`, `verifyContract` | The template is not well formed | TPL-1, TPL-6, TPL-7, HYD-1, VER-1 |
+| `TemplateSyntaxError` | `hydrate`, `verifyContract` | A tag in the template is not well formed | TPL-1, TPL-6, TPL-7, HYD-1, VER-1 |
 | `MissingArgumentError` | `hydrate` | A path leads to no value in the data | HYD-4 |
 | `MissingArgumentError` | `verifyContract` | The template uses a first name that `expected` lacks | VER-2 |
 | `UnexpectedArgumentError` | `verifyContract` | `expected` has a first name the template never uses | VER-2 |
@@ -231,7 +231,7 @@ An implementation gives each error the name below, in whatever way its language 
 | `HttpSyntaxError` | `parse` | The resolved text is not well formed | PAR-2, PAR-9, PAR-11 |
 
 - **ERR-1** A `TemplateSyntaxError` names the position of the fault in the template. An `HttpSyntaxError` names the position in the template that the fault in the resolved text points back to (**MAP-7**).
-- **ERR-2** When several faults are present, which one is reported is not specified, except that `hydrate` reports a `TemplateSyntaxError` before any other error (**HYD-1**).
+- **ERR-2** When a template has several faults, `hydrate` reports the one that comes first in the template (**HYD-1**).
 
 ## 11. Not Yet Specified
 

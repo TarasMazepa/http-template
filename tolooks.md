@@ -279,7 +279,8 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
       - *Two disagreements it exposed, fixed*:
         - *`json-value` in fixture `002-post-json`* expected the object with the spacing of the data file (`{ "theme": "dark", ... }`), which no implementation can give once the data is parsed. Example 5.1 of the specification writes it compactly. Rule `FUN-3` now says compact, keys in the data's order, and the fixture's `.httpt-r`, map and IR follow.
         - *"O(1) body handoff"* in section 1.2 said the parser never reads a body, while every fixture with a `text`, `json` or `base64` body has it inside the IR. `PAR-17` and `PAR-19`: only a `provided` body is passed on unread.
-      - *Stated from the fixtures, not from the old text*: a request with no `Host` header has a `host` of `""` (`PAR-15`, fixture `013`); injected headers make one map entry together (`MAP-4`); how a position is pointed back through the map (`MAP-7`); `hydrate` reports a `TemplateSyntaxError` before any output (`HYD-1`).
+      - *Stated from the fixtures, not from the old text*: a request with no `Host` header has a `host` of `""` (`PAR-15`, fixture `013`); injected headers make one map entry together (`MAP-4`); how a position is pointed back through the map (`MAP-7`).
+      - *`hydrate` is one pass and fails at the first fault it meets* (owner, 2026-12-27, `HYD-1`). The first draft had it check the whole template before writing anything, which is a second pass. So output may already have been given when it fails, and of several faults the first in the template is the one reported (`ERR-2`).
     - *Not a move*: many paragraphs mix all three kinds and must be pulled apart, so it can't be checked line by line as the regrouping was. One pull request per step.
     - **Related**: **ToLook 9** (rewording inside the current file; this replaces most of it), **ToLook 6**.
 
