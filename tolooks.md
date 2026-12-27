@@ -374,6 +374,12 @@ Exploratory scratchpad for backlog ideas, investigative spikes, architectural in
     - [ ] *What the caller still has to do by hand*: join scheme, `host` and `uri` into a URL (the scheme is not in the IR), and turn the body into what their client takes (`text` as it is, `json` written out, `base64` decoded, `provided` read from the stream). Small, but the same few lines for everyone; they could be shown in the guide, or offered as helpers that send nothing.
     - [ ] *"Materialized"*: with no stream in the data the IR is one self-contained JSON value. With a stream the caller gets the IR and a stream beside it; whether there is also a call that reads the stream in and returns an IR with a `base64` or `text` body is open.
     - [ ] *The adapters already in `js/packages/core`* (`dispatch.js`) would become a companion, or examples, and not part of the first version.
+    - *And perhaps the last version too* (owner, 2026-12-27): "for each language/platform/http-client we could have a different kind of httpt-ir wrapper and maybe this should be the end of it? I do not want this to be a universal http client with all the headaches it invites."
+      - *A wrapper* turns an IR into what one client takes as a request (the arguments of `fetch`, a curl command line, a Dart `HttpClientRequest`) and sends nothing. The caller makes the call with their own client, so retries, timeouts, redirects, proxies, cookies, TLS and reading the response stay the client's business and never become this project's.
+      - *A wrapper is a pure function*, so a fixture can pin it down: an IR in, the expected arguments or command line out. An adapter that sends could never be tested that way.
+      - [ ] *The scheme* has to reach the wrapper from the caller, as it is not in the IR.
+      - [ ] *The command line*: the goal of a tool used like curl would become a tool that prints the IR, or prints the curl command, and leaves running it to the shell.
+      - [ ] *Section 5 of [incubation.md](incubation.md)* describes execution adapters that send; it would be reworded to wrappers if this is taken.
     - **Related**: **ToLook 4**, **ToLook 11**, **ToLook 12**.
 
 ## Related Documentation
