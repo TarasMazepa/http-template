@@ -69,8 +69,9 @@ The execution of an .httpt file consists of three stages: Hydrate, Parse, and Ex
   * **Source Mapping:** The Index Shift Map is generated effortlessly on the fly during this single pass by tracking the integer differences between a `read-cursor` and a `write-cursor` whenever the output departs from the source. That happens in three cases, and each makes one entry: a `{{ parameter | function-name }}` tag is resolved (`original-length` is the tag's length), or text is injected from `data.headers` or `data.body` *(see Sections 2.6 and 2.7)* (`original-length` is `0`, at the place of injection; headers and a body make an entry each), or a body that holds a stream is moved to the output stream *(see Section 2.4.3)* (`hydrated-length` is `0`, and `original-length` is the rest of the template). Outside the entries, `.httpt` and `.httpt-r` are identical, character for character.
 * **Parse Stage Mechanism (Parser)** / Deconstructs / the hydrated `.httpt-r` string or stream using a fast parser designed for a strict subset of HTTP.
   * **Separation of Head and Body:** The parser scans the hydrated string or stream strictly for the first double newline (`\r\n\r\n` or `\n\n`). Everything before is the Head; everything after is the Body. *(See Design Note: Line Endings in Section 3.2 for rationale).* If the parser reaches the End of File (EOF) before encountering a double newline, it must gracefully finalize the Head state and assume the request has no body.
+  * **Head Parsing:** The Request Line and Headers are parsed using fast, string splitting. The Request Line is split by spaces, and headers are split by the first colon (`:`).
   * **The rules of parsing** (the final newline, telling a Request-Line from a Status-Line, the optional version, the request target, malformed text) are in [contracts.md](contracts.md), chapter 7.
-  * **O(1) Body Handoff:** A body that is a stream (`:httpt-body-type: provided`) is never read by the parser: it is handed on as it came, without being buffered. A body written in the text (`text`, `json`, `base64`) is read into the IR.
+  * **O(1) Body Handoff:** A body that is a stream (`:httpt-body-type: provided`) is never read by the parser: it is handed on as it came, without being buffered. For a body written in the text, the descriptions of this project disagree. This bullet used to say that the parser stops at the boundary and hands on everything after it unread, and [incubation-js.md](incubation-js.md) still draws it so; the fixtures, and [contracts.md](contracts.md) after them, have the parser put a `text`, `json` or `base64` body into the IR. Which of the two holds in a running program is open: **OPEN-17** in [contracts.md](contracts.md).
   * **Error Handling:** Syntax errors (like malformed headers) caught during this string splitting must still query the **Index Shift Map** to point the error back to the exact character index in the user's original `.httpt` file.
 * **Execute Stage Mechanism** / Hands off / the fully resolved request to the execution client (e.g., `fetch`, `curl`) if the parsed request is valid.
 
@@ -272,7 +273,7 @@ This simple 2-line template, when hydrated with an IR JSON context, will perfect
 
 ## 3. The Resolved Template (.httpt-r) and the Index Shift Map (.httpt-map)
 
-The text of a `.httpt-r` file is defined by the grammar in [httpt-r.abnf](httpt-r.abnf), written in ABNF, the notation the HTTP RFCs use. The grammar says which texts are well formed; what the parser makes of one is in Sections 1.2, 3.1 and 4.6.
+The text of a `.httpt-r` file is defined by the grammar in [httpt-r.abnf](httpt-r.abnf), written in ABNF, the notation the HTTP RFCs use. The grammar says which texts are well formed; what the parser makes of one is in [contracts.md](contracts.md), chapter 7.
 
 ### 3.1 Bridging the Representation Gap
 
@@ -333,9 +334,13 @@ The following rules dictate how streams are handled during execution:
 
 Moved to [contracts.md](contracts.md), chapter 8, which can be read alone by a program that only writes or reads IR files. The same shape is published as a JSON Schema in [httpt-ir.schema.json](httpt-ir.schema.json).
 
+Two reasons stay here. `headers` is a list and not a dictionary, so that several headers with the same name are all kept. And a `json` body is held as a parsed value, so that an IR needs no doubly escaped strings.
+
 ### 4.6 Requests and Responses
 
 An IR describes a request or a response, and its own fields say which. The rules are in [contracts.md](contracts.md): **IR-2**, **IR-4** and **IR-5** for the IR, and **PAR-7** and **PAR-12** for the Status-Line that a response template begins with.
+
+A response template begins with a Status-Line, `[Optional HTTP_VERSION] [STATUS] [Optional Reason Phrase]`, in place of the Request-Line. No method is three digits, so a line that is only `200` is a response. The reason phrase is accepted and dropped, because it follows from the status and HTTP/2 does not send one. Everything else is the same for both kinds of message: the templating syntax, the injection of headers and of a body, and the body types.
 
 **What a response IR is for:**
 
@@ -382,7 +387,7 @@ Plain HTTP/1.x text ends its Request-Line and begins its Status-Line with a vers
 * **Many clients neither take nor report it.** `fetch` gives no say over the version of a request and does not tell the version of a response, so a program that writes IRs from what such a client reports would have nothing true to put in a required field.
 * **It is the same kind of fact as the scheme and the port**, which are provided by the execution environment *(see Section 4.7)*. An execution adapter whose client can force a version may offer that as its own option.
 
-**What the parser accepts** is in [contracts.md](contracts.md): rules **PAR-10** and **PAR-11**.
+**What the parser accepts** is in [contracts.md](contracts.md): rules **PAR-10** and **PAR-11**. Two reasons behind them: `HTTP/2` and `HTTP/3` never appear on the wire, but tools print them (`HTTP/2 200`), and a pasted message should parse. And a third token on a Request-Line that is not a version is refused, not dropped silently, because it is most often a space left in the URI.
 
 An IR written before this rule may still hold a `version`. A reader ignores it, as it ignores any field it does not know *(see Section 4.5)*.
 
@@ -615,6 +620,8 @@ Moved to [contracts.md](contracts.md): rule **VER-1**.
 #### 6.2.2 Data Contract Verification
 
 Moved to [contracts.md](contracts.md): rules **VER-2** to **VER-4**.
+
+The reason behind the two levels: the first names are the top-level keys of the data, which is what a caller passes, so they are compared strictly. Below them, static analysis sees the template and the contract, never the data, so it cannot know how long a list will be or what an object will hold; that is why a nested mismatch only warns. The data itself is checked at hydration, strictly (**HYD-4**).
 
 #### 6.2.3 Example SDK Usage
 
