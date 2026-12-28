@@ -94,7 +94,7 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 
 A complete test case consists of these files (the stream file only when the case has one):
 * `*.httpt` : Source template.
-* `*.data.json` : Pure configuration variables (strictly no stream references).
+* `*.data.json` : Pure configuration variables. It holds no stream itself: a stream is named by its index, as `{ "provided": 0 }`, and its bytes are in the stream file below. [../verify.js](../verify.js) checks that every such reference has its file.
 * `[exact-referencing-filename]-provided-stream-[index]` : Stream file containing raw binary or text data, strictly with NO file extensions. The integer `[index]` in the filename directly correlates to the integer `provided` index in the `StreamDefinition`. For example, if a stream is referenced in `006-post-provided.httpt-ir`, the stream file MUST be named `006-post-provided.httpt-ir-provided-stream-0`. If it is referenced in `004.data.json`, it MUST be named `004.data.json-provided-stream-0`.
 * `*.httpt-r` : The hydrated request (resolved).
 * `*.httpt-ir` : Expected Intermediate Representation (IR).

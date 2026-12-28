@@ -118,15 +118,41 @@ describe('E2E Matrix Validation', () => {
     }
   });
 
+  it('should have a stream file for every "provided" reference in a data file or an IR', () => {
+    for (const base of getFixtureBaseNames()) {
+      for (const ext of ['.data.json', '.httpt-ir']) {
+        const filePath = path.join(E2E_DIR, `${base}${ext}`);
+        if (!fs.existsSync(filePath)) continue;
+        const value = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        // A reference is a body, or a parameter of the data, that is an object with the one key "provided".
+        const candidates = ext === '.data.json' ? Object.values(value) : [value.body];
+        for (const candidate of candidates) {
+          if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) continue;
+          if (Object.keys(candidate).length !== 1 || !Number.isInteger(candidate.provided)) continue;
+          const streamFile = `${base}${ext}-provided-stream-${candidate.provided}`;
+          if (!fs.existsSync(path.join(E2E_DIR, streamFile))) assert.fail(`Missing stream file: ${streamFile}`);
+        }
+      }
+    }
+  });
+
   it('contracts.md names only fixtures that exist, and every fixture is named by a rule', () => {
     const contracts = fs.readFileSync(path.join(__dirname, '../contracts.md'), 'utf-8');
     const numbers = new Set(getFixtureBaseNames().map((base) => base.slice(0, 3)));
     const cited = new Set();
-    // A rule names its cases as "*Fixtures: 001, 002.*", or in the Fixtures column of a table.
-    const lists = [...contracts.matchAll(/\*Fixtures: ([^*]*)\*/g)].map((m) => m[1]);
+    // A rule names its cases as "*Fixtures: 001, 002 (a note).*": the numbers stand before any note in brackets.
+    const lists = [...contracts.matchAll(/\*Fixtures: ([^*(]*)/g)].map((m) => m[1]);
+    // A table names them in its column headed "Fixtures".
+    let column = -1;
     for (const line of contracts.split('\n')) {
-      const cells = line.split('|');
-      if (cells.length > 2 && /^ [0-9]{3}(, [0-9]{3})* $/.test(cells[cells.length - 2])) lists.push(cells[cells.length - 2]);
+      const cells = line.trim().startsWith('|') ? line.trim().split('|').slice(1, -1).map((cell) => cell.trim()) : null;
+      if (!cells) {
+        column = -1;
+      } else if (cells.includes('Fixtures')) {
+        column = cells.indexOf('Fixtures');
+      } else if (column !== -1 && cells[column] !== undefined) {
+        lists.push(cells[column]);
+      }
     }
     for (const list of lists) {
       for (const number of list.match(/\b[0-9]{3}\b/g) || []) {
