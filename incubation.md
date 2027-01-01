@@ -1,5 +1,7 @@
 # HTTP Template Specification
 
+> **The strict rules have moved to [contracts.md](contracts.md).** What each stage takes, gives back and refuses is defined there, rule by rule, and where the two documents disagree, [contracts.md](contracts.md) is right. This document keeps what is not a rule: how to write a template, why the formats are as they are, the examples, and the parts about sending a request, which are not settled (**ToLook 16** in [tolooks.md](tolooks.md)). Sections whose content moved whole are kept as headings that point there, so that section numbers stay as they were.
+
 ## Table of Contents
 
 - [1. Overview](#1-overview)
@@ -67,13 +69,9 @@ The execution of an .httpt file consists of three stages: Hydrate, Parse, and Ex
   * **Source Mapping:** The Index Shift Map is generated effortlessly on the fly during this single pass by tracking the integer differences between a `read-cursor` and a `write-cursor` whenever the output departs from the source. That happens in three cases, and each makes one entry: a `{{ parameter | function-name }}` tag is resolved (`original-length` is the tag's length), or text is injected from `data.headers` or `data.body` *(see Sections 2.6 and 2.7)* (`original-length` is `0`, at the place of injection; headers and a body make an entry each), or a body that holds a stream is moved to the output stream *(see Section 2.4.3)* (`hydrated-length` is `0`, and `original-length` is the rest of the template). Outside the entries, `.httpt` and `.httpt-r` are identical, character for character.
 * **Parse Stage Mechanism (Parser)** / Deconstructs / the hydrated `.httpt-r` string or stream using a fast parser designed for a strict subset of HTTP.
   * **Separation of Head and Body:** The parser scans the hydrated string or stream strictly for the first double newline (`\r\n\r\n` or `\n\n`). Everything before is the Head; everything after is the Body. *(See Design Note: Line Endings in Section 3.2 for rationale).* If the parser reaches the End of File (EOF) before encountering a double newline, it must gracefully finalize the Head state and assume the request has no body.
-  * **The Final Newline:** A text file ends with a newline, and that last newline ends the file, not the body. If the text after the boundary ends with a line ending, the parser drops exactly one, so a `.httpt-r` whose last line is `hello` has the body `hello`. A body that really ends with a newline is written with an empty line after it. This matters for a `text` body; in a `json` or `base64` body, surrounding whitespace carries no meaning.
   * **Head Parsing:** The Request Line and Headers are parsed using fast, string splitting. The Request Line is split by spaces, and headers are split by the first colon (`:`).
-  * **Request or Response:** The first line decides which message the text is. If its first token is an HTTP version or is three digits, it is a Status-Line and the result is a response; otherwise it is a Request-Line and the result is a request. *(See Section 4.6).*
-  * **The HTTP Version:** A version on either line is optional. The parser checks its form, `HTTP/<digit>` or `HTTP/<digit>.<digit>`, and drops it. A third token on a Request-Line that is not a version is a syntax error. *(See Section 4.8).*
-  * **The Request Target:** The target on a Request-Line is a path that starts with `/`, with an optional query (or `*`, as in `OPTIONS *`). An absolute URI such as `https://api.example.com/v1` is a syntax error: the scheme is given out of band and the host by the `Host` header *(see Section 4.7)*, so it would give each a second source.
-  * **Malformed Text:** A hydrated text that does not fit the grammar in [httpt-r.abnf](httpt-r.abnf) makes the parser throw an `HttpSyntaxError` (see Appendix A).
-  * **O(1) Body Handoff:** The parser stops reading exactly at the double newline boundary. The unread remainder of the stream (the Body) is handed off directly to the downstream execution client without being buffered or mapped into memory.
+  * **The rules of parsing** (the final newline, telling a Request-Line from a Status-Line, the optional version, the request target, malformed text) are in [contracts.md](contracts.md), chapter 7.
+  * **O(1) Body Handoff:** A body that is a stream (`:httpt-body-type: provided`) is never read by the parser: it is handed on as it came, without being buffered. For a body written in the text, the descriptions of this project disagree. This bullet used to say that the parser stops at the boundary and hands on everything after it unread, and [incubation-js.md](incubation-js.md) still draws it so; the fixtures, and [contracts.md](contracts.md) after them, have the parser put a `text`, `json` or `base64` body into the IR. Which of the two holds in a running program is open: **OPEN-17** in [contracts.md](contracts.md).
   * **Error Handling:** Syntax errors (like malformed headers) caught during this string splitting must still query the **Index Shift Map** to point the error back to the exact character index in the user's original `.httpt` file.
 * **Execute Stage Mechanism** / Hands off / the fully resolved request to the execution client (e.g., `fetch`, `curl`) if the parsed request is valid.
 
@@ -275,7 +273,7 @@ This simple 2-line template, when hydrated with an IR JSON context, will perfect
 
 ## 3. The Resolved Template (.httpt-r) and the Index Shift Map (.httpt-map)
 
-The text of a `.httpt-r` file is defined by the grammar in [httpt-r.abnf](httpt-r.abnf), written in ABNF, the notation the HTTP RFCs use. The grammar says which texts are well formed; what the parser makes of one is in Sections 1.2, 3.1 and 4.6.
+The text of a `.httpt-r` file is defined by the grammar in [httpt-r.abnf](httpt-r.abnf), written in ABNF, the notation the HTTP RFCs use. The grammar says which texts are well formed; what the parser makes of one is in [contracts.md](contracts.md), chapter 7.
 
 ### 3.1 Bridging the Representation Gap
 
@@ -317,21 +315,11 @@ An IR describes one HTTP message: a request or a response *(see Section 4.6)*. T
 
 ### 4.2 The StreamDefinition Schema
 
-The `StreamDefinition` schema is a unified data contract applied to both the `data.json` context and the Intermediate Representation (the `body` field). A `StreamDefinition` is an object with **exactly one** of four keys. The key that is present says what kind of value it is, and each key has one type:
-
-* `text`: The value as a UTF-8 string. `{ "text": "hello" }`
-* `json`: The value as a JSON value of any kind. `{ "json": { "id": 1 } }`
-* `base64`: The value's bytes, Base64-encoded, as a string. `{ "base64": "SGVsbG8=" }`
-* `provided`: The value is not written here: it is handed over separately, as a stream, a buffer, a Blob or a file. The integer is its index in the `streams` array. `{ "provided": 0 }`
-
-**Presence decides, not the value.** An implementation MUST test whether the key exists, not whether its value is truthy: `{ "json": null }`, `{ "json": 0 }`, `{ "json": false }` and `{ "text": "" }` are all valid. An object with none of the four keys, or with more than one, is invalid.
+Moved to [contracts.md](contracts.md): rules **IR-8** and **IR-9**.
 
 ### 4.3 Stream Reference Validation
 
-When referencing streams within the context, the following validation rules apply:
-
-* **Explicit Index:** A `provided` reference always writes its index (`{ "provided": 0 }`); there is no implicit default.
-* **Uniqueness Error:** Every stream reference index MUST be unique. Duplicate indices throw a validation error.
+Moved to [contracts.md](contracts.md): rules **DAT-4** and **DAT-5**.
 
 ### 4.4 Stream Orchestration
 
@@ -344,36 +332,15 @@ The following rules dictate how streams are handled during execution:
 
 ### 4.5 IR JSON Schema
 
-The JSON object represents the fully resolved message, stripped of all internal parsing artifacts. It has exactly one of `method` (a request) and `status` (a response); *see Section 4.6*.
+Moved to [contracts.md](contracts.md), chapter 8, which can be read alone by a program that only writes or reads IR files. The same shape is published as a JSON Schema in [httpt-ir.schema.json](httpt-ir.schema.json).
 
-The same shape is published as a machine-readable JSON Schema (draft 2020-12) in [httpt-ir.schema.json](httpt-ir.schema.json), which a validator in any language can check an IR file against. It checks one IR by itself: which fields are required, their types, that a body has exactly one of its four keys, and that the IR is a request or a response and not both. It allows fields it does not name *(see Unknown fields below)*. Where the schema and this section disagree, this section is right and the schema has a bug.
-
-* **`schema-version`**: The version of the IR structure (currently `"1.0"`).
-* *A request only:*
-  * **`host`**: The extracted target host/authority for the request (e.g., `"api.example.internal"`). Note: The Parse Stage should extract the `Host` header (or `:authority` pseudo-header) to populate this root field.
-  * **`method`**: The HTTP method (e.g., `GET`, `POST`).
-  * **`uri`**: The exact target path and query string (e.g., `/api/v1/search?q=term`). It starts with `/` (or is `*`); it is never an absolute URI.
-* *A response only:*
-  * **`status`**: The status code, as an integer (e.g., `200`, `404`).
-* **`headers`**: An array of key-value objects. An array is used instead of a standard JSON dictionary to safely preserve multiple headers with the exact same name without data loss.
-* `body` *(Optional)*: The payload, as a `StreamDefinition` *(see Section 4.2)*: an object with exactly one of these keys.
-  * `text`: A standard UTF-8 string payload (used for URL-encoded forms, XML, HTML, or raw strings). The executor sends it exactly as-is.
-  * `base64`: A Base64 encoded string. The executor must decode this into a raw byte array before sending over the wire.
-  * `json`: A JSON value: usually an object or an array, but any JSON value is allowed, `null` included. The executor natively stringifies it (e.g., JSON.stringify()) before sending, avoiding the need for double-escaped strings in the IR. The IR holds the parsed value, not the original bytes: whitespace, the precision of large numbers and duplicate keys do not survive. A writer that needs a body byte for byte uses `text` or `base64`, or keeps the bytes outside the IR as a `provided` body.
-  * `provided`: The payload is provided out-of-band at runtime (e.g., passing a file stream, Blob, or Buffer directly to the execution function). The integer is the index of that stream.
-
-**Unknown fields:** A reader MUST ignore any field it does not know, at the root, inside `body` or inside a header object, and MUST NOT fail because of it. A writer may therefore add fields of its own to an IR; this specification neither supports nor forbids them, and defines no dedicated field for them. Future versions of this specification may add fields, so a writer should give its own fields names unlikely to collide with them (for example, prefixed with its project's name).
-
-**Where the bytes of a `provided` body are kept** is outside this specification. A program that stores IR files on disk, such as a recorder of exchanges, may keep a body's bytes in a file beside the IR and name that file in a field of its own, as above. To a reader that does not know the field, the body is an ordinary `provided` body.
+Two reasons stay here. `headers` is a list and not a dictionary, so that several headers with the same name are all kept. And a `json` body is held as a parsed value, so that an IR needs no doubly escaped strings.
 
 ### 4.6 Requests and Responses
 
-An IR describes a request or a response, and its own fields say which:
+An IR describes a request or a response, and its own fields say which. The rules are in [contracts.md](contracts.md): **IR-2**, **IR-4** and **IR-5** for the IR, and **PAR-7** and **PAR-12** for the Status-Line that a response template begins with.
 
-* A **request** has `method`, `uri` and `host`, and no `status`.
-* A **response** has `status`, and no `method`, `uri` or `host`.
-
-An IR MUST have exactly one of `method` and `status`. There is no separate field naming the kind, and the name of the file does not decide it: `request.httpt-ir` and `response.httpt-ir` are a convenient convention for an exchange kept in one folder, but an IR that is piped, renamed or held in memory still says what it is. Everything else (`schema-version`, `headers`, `body`) is the same for both, and so are the templating syntax, dynamic header and body injection, and the body types.
+A response template begins with a Status-Line, `[Optional HTTP_VERSION] [STATUS] [Optional Reason Phrase]`, in place of the Request-Line. No method is three digits, so a line that is only `200` is a response. The reason phrase is accepted and dropped, because it follows from the status and HTTP/2 does not send one. Everything else is the same for both kinds of message: the templating syntax, the injection of headers and of a body, and the body types.
 
 **What a response IR is for:**
 
@@ -381,21 +348,6 @@ An IR MUST have exactly one of `method` and `status`. There is no separate field
 * **Preserving responses:** the ones a client received and the ones a server sent, in one form that ordinary tools can read.
 * **Asserting:** a test compares the response it got with an expected response IR.
 * **Replaying:** a mock answers with preserved response IRs, so tests run on real answers.
-
-**The Status-Line.** In a `.httpt` or `.httpt-r` file a response begins with a Status-Line in place of the Request-Line:
-
-```http
-[Optional HTTP_VERSION] [STATUS] [Optional Reason Phrase]
-[Header-Name]: [Header-Value]
-
-[Optional Body]
-```
-
-* The parser tells the two apart by the first token of the first line: on a Status-Line it is an HTTP version or three digits. No method is three digits, so a line that is only `200` is a response.
-* **The version is optional and dropped** *(see Section 4.8)*: `200` and `HTTP/1.1 200` produce the same IR.
-* `[STATUS]` is three digits and becomes the integer `status`.
-* **The reason phrase is accepted and dropped.** `HTTP/1.1 200 OK`, `HTTP/1.1 200` and `200 OK` produce the same IR. The phrase follows from the status and HTTP/2 does not send one, so the IR has no field for it.
-* A response has no `host`: the `Host` header is extracted only from a request.
 
 ### 4.7 Design Note: Transport Protocol & Scheme
 
@@ -435,11 +387,7 @@ Plain HTTP/1.x text ends its Request-Line and begins its Status-Line with a vers
 * **Many clients neither take nor report it.** `fetch` gives no say over the version of a request and does not tell the version of a response, so a program that writes IRs from what such a client reports would have nothing true to put in a required field.
 * **It is the same kind of fact as the scheme and the port**, which are provided by the execution environment *(see Section 4.7)*. An execution adapter whose client can force a version may offer that as its own option.
 
-**What the parser accepts.** A version is a token of the form `HTTP/<digit>` or `HTTP/<digit>.<digit>`: `HTTP/1.0`, `HTTP/1.1`, `HTTP/2`, `HTTP/3`. The last two never appear on the wire, but tools print them (`HTTP/2 200`), and a pasted message should parse. The form is still checked:
-
-* `GET /path`, `GET /path HTTP/1.1` and `GET /path HTTP/2` produce the same IR.
-* `200`, `HTTP/1.1 200` and `HTTP/2 200 OK` produce the same IR.
-* A third token on a Request-Line that is not a version, as in `GET /my path` or `GET /path HTTPS/1.1`, is a syntax error. It is not dropped silently, because it is most often a space left in the URI.
+**What the parser accepts** is in [contracts.md](contracts.md): rules **PAR-10** and **PAR-11**. Two reasons behind them: `HTTP/2` and `HTTP/3` never appear on the wire, but tools print them (`HTTP/2 200`), and a pasted message should parse. And a third token on a Request-Line that is not a version is refused, not dropped silently, because it is most often a space left in the URI.
 
 An IR written before this rule may still hold a `version`. A reader ignores it, as it ignores any field it does not know *(see Section 4.5)*.
 
@@ -667,33 +615,13 @@ The verification Processing Workflow performs two distinct checks:
 
 #### 6.2.1 Structural/Syntax Verification
 
-The verifier parses the raw `.httpt` string to ensure all templating boundaries are properly formed.
-  * **Checks:** Ensures there are no unclosed brackets (e.g., `{{ missing-close | raw }}`), unrecognized built-in functions, or illegally nested tags.
-  * **Failure State:** Throws a `TemplateSyntaxError` (see Appendix A).
+Moved to [contracts.md](contracts.md): rule **VER-1**.
 
 #### 6.2.2 Data Contract Verification
 
-Developers can enforce a strict "Data Contract" by providing an array of expected argument keys. The verifier scans the template, extracts every unique parameter name defined inside the `{{ }}` blocks, and performs a strict set-equivalence check against the expected array.
+Moved to [contracts.md](contracts.md): rules **VER-2** to **VER-4**.
 
-  * **Missing Arguments:** If the template requires a variable (e.g., `{{ user-id | url }}`) that is *not* in the expected contract, it throws a `MissingArgumentError` (see Appendix A).
-  * **Extra Arguments:** If the expected contract provides a variable (e.g., `"api-key"`) that the template *never uses*, it throws an `UnexpectedArgumentError` (see Appendix A).
-
-**Paths.** A parameter may be a path into a nested value, such as `{{ user.id | url }}` *(see Section 2.3)*. The contract treats the two levels differently:
-
-  * **The first name is checked strictly.** The two errors above compare first names: `user` for `user.id`. These are the top-level keys of the data, which is what a caller passes.
-  * **The rest of a path is checked only when the contract spells paths out, and only warns.** An expected entry may itself be a path (`"user.id"`). For a first name that the contract lists with paths, a path the template uses and the contract does not list, or one the contract lists and the template never uses, is a *warning*: it is returned, not thrown. A first name listed alone (`"user"`) asks for no check below it.
-
-Static analysis sees the template and the contract, never the data, so it cannot know how long a list will be or what an object will hold; that is why a nested mismatch only warns. The data itself is checked at hydration, strictly: a path that leads to no value there is a `MissingArgumentError` at any depth *(see Section 2.3)*.
-
-`verifyContract` returns the list of warnings, empty when there are none. Given a template with `{{ user.id | url }}` and `{{ user.tags.0 | url }}`:
-
-| Expected contract | Result |
-|---|---|
-| `["user"]` | No error, no warning. |
-| `["user.id", "user.tags.0"]` | No error, no warning. |
-| `["user.id"]` | A warning: `user.tags.0` is used and not listed. |
-| `["user.id", "user.tags.0", "user.name"]` | A warning: `user.name` is listed and never used. |
-| `["account"]` | `MissingArgumentError` for `user`, `UnexpectedArgumentError` for `account`. |
+The reason behind the two levels: the first names are the top-level keys of the data, which is what a caller passes, so they are compared strictly. Below them, static analysis sees the template and the contract, never the data, so it cannot know how long a list will be or what an object will hold; that is why a nested mismatch only warns. The data itself is checked at hydration, strictly (**HYD-4**).
 
 #### 6.2.3 Example SDK Usage
 
@@ -796,8 +724,4 @@ If you are interested in building out execution clients, contributing to the par
 
 ## Appendix A: Error Dictionary
 
-* **`BodyConflictError`**: Thrown during the Hydration stage when `data.body` is provided but the source `.httpt` template also describes a body of its own: it contains non-whitespace characters after its double-newline boundary, or a `:httpt-body-type:` pseudo-header.
-* **`HttpSyntaxError`**: Thrown during the Parse stage when the hydrated `.httpt-r` text is not well formed by the grammar in [httpt-r.abnf](httpt-r.abnf): for example a Request-Line with a space in its target or an absolute URI as its target, a header line without a colon, or an unknown `:httpt-body-type`. It points back to the position in the source `.httpt` through the Index Shift Map.
-* **`TemplateSyntaxError`**: Thrown during static analysis, and by the Hydration stage when it meets the same fault, when the `.httpt` text is not well formed by the grammar in [httpt.abnf](httpt.abnf) (e.g., unclosed brackets, unrecognized functions, illegally nested tags), indicating the exact line and character index of the error.
-* **`MissingArgumentError`**: Thrown during static analysis when the template requires a variable that is not provided in the expected contract, and during the Hydration stage when the data has no value at a tag's path, at any depth (a key that is absent, a step into something that is not an object or a list, a place past the end of a list).
-* **`UnexpectedArgumentError`**: Thrown during static analysis when the expected contract provides a variable that the template never uses.
+Moved to [contracts.md](contracts.md), chapter 10.

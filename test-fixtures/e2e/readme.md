@@ -4,7 +4,7 @@
 
 This document serves two purposes. The first half (**The Testing Matrix**) describes the dimensions and edge-cases that these test vectors evaluate. The second half (**Test Runner Specification**) defines the strict, technical contract for how any test runner must load, hydrate, and validate these files.
 
-This directory contains the test vectors for the **Parse Stage** of the [HTTP Template](../../incubation.md) processing workflow.
+This directory contains the test vectors for the `hydrate` and `parse` stages of HTTP Template. The rules they test are in [../../contracts.md](../../contracts.md), where each rule names the cases that test it.
 
 ## Multistep Verification
 These fixtures are designed for granular or full-lifecycle testing:
@@ -94,7 +94,7 @@ The parser must strictly split at the *first* occurrence of a double-newline.
 
 A complete test case consists of these files (the stream file only when the case has one):
 * `*.httpt` : Source template.
-* `*.data.json` : Pure configuration variables (strictly no stream references).
+* `*.data.json` : Pure configuration variables. It holds no stream itself: a stream is named by its index, as `{ "provided": 0 }`, and its bytes are in the stream file below. [../verify.js](../verify.js) checks that every such reference has its file.
 * `[exact-referencing-filename]-provided-stream-[index]` : Stream file containing raw binary or text data, strictly with NO file extensions. The integer `[index]` in the filename directly correlates to the integer `provided` index in the `StreamDefinition`. For example, if a stream is referenced in `006-post-provided.httpt-ir`, the stream file MUST be named `006-post-provided.httpt-ir-provided-stream-0`. If it is referenced in `004.data.json`, it MUST be named `004.data.json-provided-stream-0`.
 * `*.httpt-r` : The hydrated request (resolved).
 * `*.httpt-ir` : Expected Intermediate Representation (IR).
@@ -108,4 +108,4 @@ A complete test case consists of these files (the stream file only when the case
 
 ### Master Specification Rules (Hardened Logic)
 
-The test runner must strictly enforce the Stream Reference Validation and Orchestration rules defined in the core specification (`../../incubation.md` Sections 4.3 and 4.4).
+The test runner must strictly enforce the rules for stream references and for streams in [../../contracts.md](../../contracts.md): **DAT-4**, **DAT-5** and **HYD-11** to **HYD-15**.

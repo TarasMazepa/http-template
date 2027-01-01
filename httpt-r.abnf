@@ -4,7 +4,7 @@
 ; Core rules used from RFC 5234: ALPHA, DIGIT, SP, HTAB, CR, LF, VCHAR, OCTET.
 ;
 ; A grammar says which texts are well formed. What the parser makes of one (which IR it
-; produces) is in the specification, incubation.md; the rules a grammar cannot state are
+; produces) is in contracts.md, chapter 7; the rules a grammar cannot state are
 ; listed at the end of this file.
 
 resolved        = start-line *( eol header-line ) [ eol [ eol body ] ]
